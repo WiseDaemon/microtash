@@ -2507,6 +2507,21 @@ function updateStitchHeroCard() {
   const oneLinerEl = document.getElementById("card-one-liner");
   if (oneLinerEl) oneLinerEl.textContent = `"${getIdeaText(idea, 'one_liner')}"`;
 
+  const illWrap = document.getElementById("card-illustration-wrapper");
+  const illImg = document.getElementById("card-illustration-img");
+  const illCredit = document.getElementById("card-illustration-credit-text");
+  if (illWrap && illImg) {
+    if (idea.illustration_url) {
+      illImg.src = idea.illustration_url;
+      illImg.alt = `${idea.title} illustration`;
+      if (illCredit) illCredit.textContent = idea.illustration_credit || "Original Microstash Editorial Art";
+      illWrap.classList.remove("hidden");
+    } else {
+      illWrap.classList.add("hidden");
+      illImg.removeAttribute("src");
+    }
+  }
+
   const leitnerText = document.getElementById("card-leitner-box-text");
   if (leitnerText) leitnerText.textContent = `Box ${idea.leitner_box || 1}`;
 

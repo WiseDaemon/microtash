@@ -22,6 +22,8 @@ class IdeaBase(BaseModel):
     read_time_mins: int = Field(1, description="Estimated microlearning read time in minutes")
     dilemma_cache: Optional[str] = Field(None, description="Pre-computed JSON string of Socratic dilemmas")
     avid_content: Optional[Dict[str, Any]] = Field(None, description="Optional deep/rigorous version for avid readers")
+    illustration_url: Optional[str] = Field(None, description="Path or URL to editorial cartoon/illustration for this card")
+    illustration_credit: Optional[str] = Field(None, description="Creator attribution for the card illustration")
 
 class IdeaCreate(IdeaBase):
     pass

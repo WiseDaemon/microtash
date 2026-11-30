@@ -98,6 +98,8 @@ def init_db(db_path: Optional[Union[str, Path]] = None):
         last_reviewed_date TEXT,
         dilemma_cache TEXT,
         avid_content TEXT,
+        illustration_url TEXT,
+        illustration_credit TEXT,
         created_at TEXT NOT NULL
     );
     """)
@@ -115,7 +117,9 @@ def init_db(db_path: Optional[Union[str, Path]] = None):
         ("next_review_date", "TEXT"),
         ("last_reviewed_date", "TEXT"),
         ("dilemma_cache", "TEXT"),
-        ("avid_content", "TEXT")
+        ("avid_content", "TEXT"),
+        ("illustration_url", "TEXT"),
+        ("illustration_credit", "TEXT")
     ]:
         try:
             cursor.execute(f"ALTER TABLE ideas ADD COLUMN {col} {col_type};")
@@ -985,7 +989,9 @@ def row_to_idea(row) -> Idea:
         last_reviewed_date=row_dict.get("last_reviewed_date"),
         created_at=row_dict["created_at"],
         dilemma_cache=row_dict.get("dilemma_cache"),
-        avid_content=avid_content
+        avid_content=avid_content,
+        illustration_url=row_dict.get("illustration_url"),
+        illustration_credit=row_dict.get("illustration_credit")
     )
 
 # --- Leitner Spaced Repetition Engine ---
