@@ -25,6 +25,19 @@
   transform: rotateY(180deg);
 }
 
+/* Smooth Card Slide/Fade Navigation */
+#stitch-hero-card {
+  transition: opacity 0.16s ease, transform 0.16s ease, box-shadow 0.2s ease;
+}
+#stitch-hero-card.card-transition-out-next {
+  opacity: 0;
+  transform: translateX(-16px);
+}
+#stitch-hero-card.card-transition-out-prev {
+  opacity: 0;
+  transform: translateX(16px);
+}
+
 /* Swipe animations */
 .swipe-left {
   transform: translateX(-150%) rotate(-25deg) !important;

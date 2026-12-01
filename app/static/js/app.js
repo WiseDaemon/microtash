@@ -2572,12 +2572,27 @@ function updateStitchHeroCard() {
     boundaryEl.innerHTML = renderMarkdownDetailed(boundaryText || "Don't apply this rule blindly if the core situation has completely changed.");
   }
 
-  // Action item on card
-  const actionText = getIdeaText(idea, 'action_item');
+  // Action item on card & quick summary callout
+  const actionText = getIdeaText(idea, 'action_item') || "Identify one decision today and apply this idea.";
   const actionEl = document.getElementById("card-action-content");
   if (actionEl) {
-    actionEl.innerHTML = renderMarkdownDetailed(actionText || "Identify one decision today and apply this idea.");
+    actionEl.innerHTML = renderMarkdownDetailed(actionText);
   }
+  const quickActionEl = document.getElementById("card-quick-action-text");
+  if (quickActionEl) {
+    quickActionEl.textContent = actionText.replace(/\*\*(.*?)\*\*/g, '$1');
+  }
+
+  // New Today badge
+  const newTodayBadge = document.getElementById("card-new-today-badge");
+  if (newTodayBadge) {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const isToday = (idea.created_at || "").startsWith(todayIso);
+    newTodayBadge.classList.toggle("hidden", !isToday);
+  }
+
+  // Preload next & previous card illustrations for instant transitions
+  preloadAdjacentIllustrations(ideas, window.state.currentIdeaIndex || 0);
 
   const sourceCitation = document.getElementById("card-source-citation");
   if (sourceCitation) sourceCitation.textContent = idea.source ? `• ${idea.source}` : "";
@@ -2600,7 +2615,7 @@ function updateStitchHeroCard() {
   }
 
   // Render diagram if diagram pane is open or container exists
-  const activeView = window.state.cardActiveView || 'detailed';
+  const activeView = window.state.cardActiveView || 'summary';
   if (activeView === 'diagram') {
     renderCardDiagramCurrent();
   }
@@ -3550,19 +3565,49 @@ ${idea.visual_diagram || 'graph LR\n  A[Challenge] --> B[Model Application] --> 
   URL.revokeObjectURL(url);
 }
 
-// 4. Deck Navigation Controls
+// 4. Deck Navigation Controls & Smooth Transitions
+function preloadAdjacentIllustrations(ideas, idx) {
+  if (!ideas || !ideas.length) return;
+  [idx - 1, idx + 1].forEach(i => {
+    const targetIdx = (i + ideas.length) % ideas.length;
+    const url = ideas[targetIdx]?.illustration_url;
+    if (url) {
+      const pre = new Image();
+      pre.src = url;
+    }
+  });
+}
+
+function animateCardTransition(direction, updateFn) {
+  const card = document.getElementById("stitch-hero-card");
+  if (!card) {
+    updateFn();
+    return;
+  }
+  const cls = direction === 'prev' ? 'card-transition-out-prev' : 'card-transition-out-next';
+  card.classList.add(cls);
+  setTimeout(() => {
+    updateFn();
+    card.classList.remove(cls);
+  }, 130);
+}
+
 function prevCard() {
   const ideas = window.state.ideas || [];
   if (!ideas.length) return;
-  window.state.currentIdeaIndex = (window.state.currentIdeaIndex - 1 + ideas.length) % ideas.length;
-  updateStitchHeroCard();
+  animateCardTransition('prev', () => {
+    window.state.currentIdeaIndex = (window.state.currentIdeaIndex - 1 + ideas.length) % ideas.length;
+    updateStitchHeroCard();
+  });
 }
 
 function nextCard() {
   const ideas = window.state.ideas || [];
   if (!ideas.length) return;
-  window.state.currentIdeaIndex = (window.state.currentIdeaIndex + 1) % ideas.length;
-  updateStitchHeroCard();
+  animateCardTransition('next', () => {
+    window.state.currentIdeaIndex = (window.state.currentIdeaIndex + 1) % ideas.length;
+    updateStitchHeroCard();
+  });
 }
 
 function jumpToSwipeCard(target) {
@@ -3784,11 +3829,18 @@ function dismissOnboardingBanner() {
   }
 }
 
+function toggleOnboardingBanner() {
+  const banner = document.getElementById("welcome-onboarding-banner");
+  if (!banner) return;
+  banner.classList.toggle("hidden");
+}
+
 function checkOnboardingStatus() {
   try {
-    if (localStorage.getItem("microstash_onboarding_dismissed") === "true") {
-      const banner = document.getElementById("welcome-onboarding-banner");
-      if (banner) banner.classList.add("hidden");
+    const banner = document.getElementById("welcome-onboarding-banner");
+    if (!banner) return;
+    if (localStorage.getItem("microstash_onboarding_dismissed") !== "true") {
+      banner.classList.remove("hidden");
     }
   } catch (e) {
     console.warn("Could not read onboarding status", e);
@@ -3961,6 +4013,7 @@ window.setReadingLevel = setReadingLevel;
 window.getIdeaText = getIdeaText;
 window.dismissCloudAutomationBanner = dismissCloudAutomationBanner;
 window.dismissOnboardingBanner = dismissOnboardingBanner;
+window.toggleOnboardingBanner = toggleOnboardingBanner;
 window.checkOnboardingStatus = checkOnboardingStatus;
 window.toggleCardAccordion = toggleCardAccordion;
 window.toggleAllCardAccordions = toggleAllCardAccordions;

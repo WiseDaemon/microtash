@@ -61,6 +61,7 @@ function startAudioForIdea(idea) {
   const progressBar = document.getElementById("audio-progress-bar");
 
   if (bar) bar.classList.remove("hidden");
+  document.body.classList.add("pb-28");
   if (titleEl) titleEl.textContent = idea.title;
   if (subEl) subEl.textContent = `${idea.author} — ${idea.source}`;
   if (statusPill) {
@@ -287,6 +288,7 @@ function closeAudioPlayer() {
   stopAllAudio();
   const bar = document.getElementById("audio-player-bar");
   if (bar) bar.classList.add("hidden");
+  document.body.classList.remove("pb-28");
 }
 
 // Window bindings

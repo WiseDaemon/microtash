@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/css/style.css?v=8.0">
+  <link rel="stylesheet" href="/static/css/style.css?v=9.0">
 
   <!-- Tailwind CSS, Mermaid.js & Lucide Icons -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -240,6 +240,12 @@
 
       <!-- Reading Level Toggle & Library Indicator -->
       <div class="flex items-center gap-2 select-none shrink-0">
+        <!-- Mobile Blindspot Quiz Button -->
+        <button onclick="openOnboardingQuiz()" class="lg:hidden flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200/80 text-amber-800 text-[11px] font-bold hover:bg-amber-100 transition shadow-2xs" title="Quick Check: Find Your Thinking Blindspots">
+          <span class="material-symbols-outlined text-[14px] text-amber-600">target</span>
+          <span class="hidden sm:inline">Blindspot</span>
+        </button>
+
         <!-- Reading Level Toggle: Casual vs Avid -->
         <div class="flex items-center gap-0.5 p-0.5 rounded-full bg-slate-100 border border-slate-200/90 text-[11px] font-semibold shadow-2xs" title="Switch reading style: Casual (clear everyday English) or Avid (deep, rigorous prose)">
           <button type="button" id="btn-level-casual" onclick="setReadingLevel('casual')" class="px-2.5 py-1 rounded-full bg-white text-slate-900 shadow-2xs font-bold transition cursor-pointer">
@@ -250,9 +256,9 @@
           </button>
         </div>
 
-        <div class="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200/80 text-slate-700 text-xs font-semibold">
-          <span class="material-symbols-outlined text-[15px] text-blue-600">auto_stories</span>
-          <span>Curated Library</span>
+        <div class="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200/80 text-slate-700 text-xs font-semibold" title="Cloud Automation Active: 1 new seminal book is automatically added daily via GitHub Actions.">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span>Daily Drop Active</span>
           <span id="streak-counter" class="hidden">1 Day Streak</span>
           <span id="doomscroll-saved" class="hidden">0m Retained</span>
           <span id="read-counter" class="hidden">0 Mastered</span>
@@ -267,32 +273,8 @@
     <main id="tab-swipe-content" class="flex-1 flex flex-col items-center">
       <div class="max-w-2xl w-full mx-auto space-y-4">
         
-        <!-- CLOUD AUTOMATION STATUS NOTIFICATION BANNER -->
-        <div id="cloud-automation-banner" class="p-3 sm:px-4 bg-emerald-50/95 border border-emerald-200 rounded-2xl shadow-xs flex items-center justify-between gap-3 text-xs transition-all duration-300">
-          <div class="flex items-center gap-3 min-w-0">
-            <span class="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-              <span class="material-symbols-outlined text-[18px]">cloud_sync</span>
-            </span>
-            <div class="min-w-0">
-              <div class="flex items-center gap-2 flex-wrap">
-                <span class="font-bold text-emerald-950">Cloud Automation Active</span>
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                  1 Seminal Book / Day
-                </span>
-              </div>
-              <p class="text-[11px] text-emerald-800 font-medium mt-0.5 leading-snug">
-                Yes, the daily 1-book update is 100% working and actively running in the cloud via GitHub Actions.
-              </p>
-            </div>
-          </div>
-          <button onclick="dismissCloudAutomationBanner()" class="w-7 h-7 rounded-full hover:bg-emerald-100 text-emerald-700 hover:text-emerald-900 flex items-center justify-center shrink-0 transition cursor-pointer" title="Dismiss Notification">
-            <span class="material-symbols-outlined text-[16px]">close</span>
-          </button>
-        </div>
-
-        <!-- WELCOME & FIRST-TIME ONBOARDING BANNER (DISMISSIBLE) -->
-        <div id="welcome-onboarding-banner" class="bento-card p-4 sm:p-5 bg-gradient-to-r from-blue-50/90 via-indigo-50/80 to-purple-50/90 border border-blue-200/80 rounded-2xl shadow-xs transition-all duration-300 relative">
+        <!-- WELCOME & FIRST-TIME ONBOARDING BANNER (COLLAPSED BY DEFAULT AFTER FIRST VISIT OR VIA ? GUIDE) -->
+        <div id="welcome-onboarding-banner" class="hidden bento-card p-4 sm:p-5 bg-gradient-to-r from-blue-50/90 via-indigo-50/80 to-purple-50/90 border border-blue-200/80 rounded-2xl shadow-xs transition-all duration-300 relative">
           <button onclick="dismissOnboardingBanner()" class="absolute top-3.5 right-3.5 w-6 h-6 rounded-full bg-white/80 hover:bg-white border border-slate-200 text-slate-400 hover:text-slate-700 flex items-center justify-center transition cursor-pointer text-xs" title="Dismiss Guide">
             <span class="material-symbols-outlined text-[14px]">close</span>
           </button>
@@ -339,6 +321,10 @@
           </div>
 
           <div class="flex items-center gap-2">
+            <button onclick="toggleOnboardingBanner()" class="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-semibold transition border border-slate-200/60 cursor-pointer" title="Toggle Quick Guide">
+              <span class="material-symbols-outlined text-[13px] text-blue-600">help</span>
+              <span>Guide</span>
+            </button>
             <button onclick="openKeyboardShortcutsModal()" class="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-semibold transition border border-slate-200/60 cursor-pointer" title="View Keyboard Shortcuts">
               <kbd class="px-1 py-0.2 text-[10px] font-mono bg-white border border-slate-200 rounded">?</kbd>
               <span>Shortcuts</span>
@@ -350,10 +336,14 @@
         <article id="stitch-hero-card" class="bg-white border border-slate-200/90 rounded-2xl p-7 sm:p-9 shadow-xs transition hover:shadow-md relative">
           
           <!-- Category & Read Time & Top Icons -->
-          <div class="flex items-center justify-between gap-3 mb-5">
-            <div class="flex items-center gap-2">
+          <div class="flex items-center justify-between gap-3 mb-4">
+            <div class="flex items-center gap-2 flex-wrap">
               <span id="card-topic-badge" class="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 text-[11px] font-bold uppercase tracking-wider">
                 STRATEGY
+              </span>
+              <span id="card-new-today-badge" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold uppercase tracking-wider">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                New Today
               </span>
               <span class="text-xs text-slate-600 font-medium" id="card-read-time">
                 1 min read
@@ -401,24 +391,24 @@
             </div>
           </div>
 
-          <!-- Card View Segmented Control: Detailed Breakdown vs Summary vs Flowchart -->
-          <div class="flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/80 mb-5 text-xs font-semibold select-none">
-            <button id="card-tab-detailed" onclick="switchCardView('detailed')" class="flex-1 py-1.5 px-3 rounded-lg bg-white text-slate-900 shadow-xs font-bold transition flex items-center justify-center gap-1.5 border border-slate-200/60">
-              <span class="material-symbols-outlined text-[16px] text-blue-600">menu_book</span>
-              <span>Detailed Description</span>
-            </button>
-            <button id="card-tab-summary" onclick="switchCardView('summary')" class="flex-1 py-1.5 px-3 rounded-lg text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5">
+          <!-- Card View Segmented Control: Quick Summary (Default) vs Deep Dive vs Flowchart -->
+          <div class="flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/80 mb-4 text-xs font-semibold select-none">
+            <button id="card-tab-summary" onclick="switchCardView('summary')" class="flex-1 py-1.5 px-3 rounded-lg bg-white text-slate-900 shadow-xs font-bold transition flex items-center justify-center gap-1.5 border border-slate-200/60 cursor-pointer">
               <span class="material-symbols-outlined text-[16px] text-amber-600">bolt</span>
               <span>Quick Summary</span>
             </button>
-            <button id="card-tab-diagram" onclick="switchCardView('diagram')" class="flex-1 py-1.5 px-3 rounded-lg text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5">
+            <button id="card-tab-detailed" onclick="switchCardView('detailed')" class="flex-1 py-1.5 px-3 rounded-lg text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5 cursor-pointer">
+              <span class="material-symbols-outlined text-[16px] text-blue-600">menu_book</span>
+              <span>Deep Dive</span>
+            </button>
+            <button id="card-tab-diagram" onclick="switchCardView('diagram')" class="flex-1 py-1.5 px-3 rounded-lg text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1.5 cursor-pointer">
               <span class="material-symbols-outlined text-[16px] text-indigo-600">account_tree</span>
-              <span>System Flowchart</span>
+              <span>Flowchart</span>
             </button>
           </div>
 
-          <!-- PANE 1: DETAILED DESCRIPTION (ACTIVE BY DEFAULT) -->
-          <div id="card-view-detailed" class="space-y-4 mb-6">
+          <!-- PANE 1: DETAILED DESCRIPTION -->
+          <div id="card-view-detailed" class="hidden space-y-4 mb-5">
             <!-- Core Mechanism & First Principles -->
             <div class="space-y-3">
               <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
@@ -479,14 +469,20 @@
             </div>
           </div>
 
-          <!-- PANE 2: EXECUTIVE SUMMARY (CONCISE) -->
-          <div id="card-view-summary" class="hidden mb-6 text-sm sm:text-[15px] text-slate-700 leading-relaxed space-y-3 p-4 rounded-xl bg-slate-50/60 border border-slate-200">
+          <!-- PANE 2: EXECUTIVE SUMMARY (CONCISE & DEFAULT) -->
+          <div id="card-view-summary" class="mb-5 text-sm sm:text-[15px] text-slate-700 leading-relaxed space-y-3 p-4 rounded-xl bg-slate-50/70 border border-slate-200">
             <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
               <span class="material-symbols-outlined text-[15px] text-amber-600">bolt</span>
               <span id="card-hdr-summary">Quick Summary</span>
             </h3>
-            <p id="card-summary" class="font-normal text-slate-800 leading-relaxed">
-            </p>
+            <p id="card-summary" class="font-normal text-slate-800 leading-relaxed"></p>
+            <div id="card-quick-action-box" class="pt-2.5 border-t border-slate-200/80 flex items-start gap-2 text-xs text-blue-900">
+              <span class="material-symbols-outlined text-[15px] text-blue-600 shrink-0 mt-0.5">task_alt</span>
+              <div>
+                <span class="font-bold uppercase tracking-wider text-[10px] text-blue-700">Try It Today: </span>
+                <span id="card-quick-action-text" class="text-slate-800"></span>
+              </div>
+            </div>
           </div>
 
           <!-- PANE 3: SYSTEM FLOWCHART (BEAUTIFULLY STYLED) -->
@@ -1758,9 +1754,9 @@
   <script src="/static/js/auth.js?v=2.0"></script>
   <script src="/static/js/social.js?v=2.0"></script>
   <script src="/static/js/substack.js?v=2.0"></script>
-  <script src="/static/js/app.js?v=11.0"></script>
+  <script src="/static/js/app.js?v=12.0"></script>
   <script src="/static/js/swipe.js?v=5.0"></script>
-  <script src="/static/js/audio.js?v=5.0"></script>
+  <script src="/static/js/audio.js?v=6.0"></script>
   <script src="/static/js/share.js?v=5.0"></script>
 
   <script>
