@@ -62,6 +62,15 @@ app.include_router(billing.router)
 def on_startup():
     init_db()
     try:
+        conn = database.get_connection()
+        missing = conn.execute("SELECT COUNT(*) FROM ideas WHERE if_then_trigger IS NULL OR if_then_trigger = ''").fetchone()[0]
+        conn.close()
+        if missing > 0:
+            from scripts.upgrade_seed_editorial import upgrade_database
+            upgrade_database()
+    except Exception as e:
+        print(f"[Warning] Editorial seed upgrade check warning: {e}")
+    try:
         from app.daily_scheduler import start_daily_scheduler
         start_daily_scheduler()
     except Exception as e:
