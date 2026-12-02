@@ -1,38 +1,34 @@
 from fastapi import APIRouter, HTTPException, Response, Depends
 from fastapi.responses import HTMLResponse
-from typing import Optional, Dict, Any
+from typing import Dict, Any
 from app import database
-from app.auth import get_optional_user
+from app.auth import get_current_user
 
 router = APIRouter(tags=["Google Play Compliance & Privacy"])
 
 @router.delete("/api/user/account")
 @router.post("/api/user/delete-account")
-async def delete_user_account(user: Optional[Dict[str, Any]] = Depends(get_optional_user)):
+async def delete_user_account(response: Response, user: Dict[str, Any] = Depends(get_current_user)):
     """
     Google Play Policy Mandatory Endpoint:
-    Allows user to request complete deletion of their account, learning history,
-    saved stashes, and telemetry from the system.
+    Allows an authenticated user to request complete deletion of their account,
+    sessions, personal stashes, and subscriptions from the system.
     """
     try:
+        user_id = user["id"]
         conn = database.get_connection()
         cursor = conn.cursor()
-        # Reset user progress
-        cursor.execute("UPDATE user_progress SET streak_days = 0, ideas_read_count = 0, doomscroll_mins_saved = 0 WHERE id = 1;")
-        # Clear read history
-        cursor.execute("DELETE FROM read_history;")
-        # Remove user from users and session tokens from user_sessions if authenticated
-        if user and user.get("id"):
-            user_id = user["id"]
-            cursor.execute("DELETE FROM user_sessions WHERE user_id = ?;", (user_id,))
-            cursor.execute("DELETE FROM users WHERE id = ?;", (user_id,))
-        # Reset local likes and saves without wiping shared educational review dates
-        cursor.execute("UPDATE ideas SET is_liked = 0, is_saved = 0;")
+        cursor.execute("DELETE FROM user_sessions WHERE user_id = ?;", (user_id,))
+        cursor.execute("DELETE FROM stashes WHERE owner_user_id = ?;", (user_id,))
+        cursor.execute("DELETE FROM substack_subscriptions WHERE user_id = ?;", (user_id,))
+        cursor.execute("DELETE FROM substack_comments WHERE user_id = ?;", (user_id,))
+        cursor.execute("DELETE FROM users WHERE id = ?;", (user_id,))
         conn.commit()
         conn.close()
+        response.delete_cookie(key="microstash_session")
         return {
             "status": "ok",
-            "message": "All user data, progress history, and bookmarks have been purged in compliance with Google Play Store data safety guidelines."
+            "message": "Your account, sessions, and personal data have been purged in compliance with Google Play Store data safety guidelines."
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to purge account data: {str(e)}")

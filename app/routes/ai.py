@@ -1,9 +1,10 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
 from typing import List, Dict, Any, Optional
 from pydantic import BaseModel, Field
 from app.models import ExtractionRequest, Idea
 from app.ai_service import extract_ideas_from_content
 from app.web_fetcher import auto_fetch_web_info
+from app.rate_limit import ai_rate_limiter
 from app import database
 
 router = APIRouter(prefix="/api/ai", tags=["AI Extractor"])
@@ -31,7 +32,7 @@ class SaveAsBookStashRequest(BaseModel):
     color: Optional[str] = "indigo"
     icon: Optional[str] = "book-open"
 
-@router.post("/auto-fetch")
+@router.post("/auto-fetch", dependencies=[Depends(ai_rate_limiter)])
 def auto_fetch_info(payload: AutoFetchRequest):
     """
     Auto-fetches description, author, publisher and summaries from the live web
@@ -43,8 +44,8 @@ def auto_fetch_info(payload: AutoFetchRequest):
     web_info = auto_fetch_web_info(payload.query)
     return {"status": "ok", "web_info": web_info}
 
-@router.post("/auto-fetch-and-generate")
-@router.post("/autofetch-extract")
+@router.post("/auto-fetch-and-generate", dependencies=[Depends(ai_rate_limiter)])
+@router.post("/autofetch-extract", dependencies=[Depends(ai_rate_limiter)])
 def auto_fetch_and_generate(payload: AutoFetchAndGenerateRequest):
     """
     Universal Global Cache + 1-Click Auto-Generation:
@@ -130,7 +131,7 @@ def auto_fetch_and_generate(payload: AutoFetchAndGenerateRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Auto-fetch and generation failed: {str(e)}")
 
-@router.post("/extract")
+@router.post("/extract", dependencies=[Depends(ai_rate_limiter)])
 def extract_microlearning(request: ExtractionRequest):
     """
     Deconstructs text, article URL, or book excerpt into atomic Deepstash idea cards.

@@ -3,6 +3,7 @@ import sqlite3
 import json
 import uuid
 import re
+import hashlib
 from datetime import datetime, date, timedelta
 from typing import List, Optional, Dict, Any, Union
 from pathlib import Path
@@ -246,16 +247,31 @@ def init_db(db_path: Optional[Union[str, Path]] = None):
     );
     """)
 
-    # 8. User sessions table
+    # 8. User sessions table (stores SHA-256 token hash + device metadata)
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS user_sessions (
         token TEXT PRIMARY KEY,
+        session_id TEXT,
         user_id TEXT NOT NULL,
+        device_label TEXT DEFAULT 'Web Browser',
+        ip_address TEXT DEFAULT '',
         created_at TEXT NOT NULL,
+        last_seen_at TEXT,
         expires_at TEXT NOT NULL,
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
     """)
+
+    for col, col_type in [
+        ("session_id", "TEXT"),
+        ("device_label", "TEXT DEFAULT 'Web Browser'"),
+        ("ip_address", "TEXT DEFAULT ''"),
+        ("last_seen_at", "TEXT")
+    ]:
+        try:
+            cursor.execute(f"ALTER TABLE user_sessions ADD COLUMN {col} {col_type};")
+        except Exception:
+            pass
 
     # 9. Substack Notes (Short-form stream & restacks)
     cursor.execute("""
@@ -1379,37 +1395,55 @@ def get_user_by_id(user_id: str) -> Optional[Dict[str, Any]]:
     conn.close()
     return dict(row) if row else None
 
-def create_user_session(user_id: str, token: str, expires_at: datetime):
+def _hash_session_token(token: str) -> str:
+    """Returns a SHA-256 hex digest so raw session JWTs are never persisted in SQLite."""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+def create_user_session(
+    user_id: str,
+    token: str,
+    expires_at: datetime,
+    device_label: str = "Web Browser",
+    ip_address: str = ""
+) -> str:
     conn = get_connection()
     cursor = conn.cursor()
     now_iso = datetime.utcnow().isoformat()
     exp_iso = expires_at.isoformat()
+    token_hash = _hash_session_token(token)
+    session_id = f"sess_{uuid.uuid4().hex[:12]}"
     cursor.execute("""
-        INSERT OR REPLACE INTO user_sessions (token, user_id, created_at, expires_at)
-        VALUES (?, ?, ?, ?)
-    """, (token, user_id, now_iso, exp_iso))
+        INSERT OR REPLACE INTO user_sessions (token, session_id, user_id, device_label, ip_address, created_at, last_seen_at, expires_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    """, (token_hash, session_id, user_id, (device_label or "Web Browser")[:120], (ip_address or "")[:64], now_iso, now_iso, exp_iso))
     conn.commit()
     conn.close()
+    return session_id
 
 def validate_session_token(token: str) -> Optional[Dict[str, Any]]:
     conn = get_connection()
     cursor = conn.cursor()
     now_iso = datetime.utcnow().isoformat()
+    token_hash = _hash_session_token(token)
     cursor.execute("""
-        SELECT s.token, s.expires_at, u.id, u.email, u.username, u.full_name, u.created_at, u.is_active
+        SELECT s.token, s.session_id, s.expires_at, u.id, u.email, u.username, u.full_name, u.created_at, u.is_active
         FROM user_sessions s
         JOIN users u ON s.user_id = u.id
-        WHERE s.token = ? AND s.expires_at > ? AND u.is_active = 1
+        WHERE (s.token = ? OR s.token = ?) AND s.expires_at > ? AND u.is_active = 1
         LIMIT 1
-    """, (token, now_iso))
+    """, (token_hash, token, now_iso))
     row = cursor.fetchone()
+    if row:
+        cursor.execute("UPDATE user_sessions SET last_seen_at = ? WHERE token = ?", (now_iso, row["token"]))
+        conn.commit()
     conn.close()
     return dict(row) if row else None
 
 def delete_user_session(token: str) -> bool:
     conn = get_connection()
     cursor = conn.cursor()
-    cursor.execute("DELETE FROM user_sessions WHERE token = ?", (token,))
+    token_hash = _hash_session_token(token)
+    cursor.execute("DELETE FROM user_sessions WHERE token = ? OR token = ?", (token_hash, token))
     conn.commit()
     conn.close()
     return True
@@ -1421,6 +1455,67 @@ def delete_all_user_sessions(user_id: str) -> bool:
     conn.commit()
     conn.close()
     return True
+
+def list_user_sessions(user_id: str, current_token: Optional[str] = None) -> List[Dict[str, Any]]:
+    conn = get_connection()
+    cursor = conn.cursor()
+    now_iso = datetime.utcnow().isoformat()
+    current_hash = _hash_session_token(current_token) if current_token else None
+    cursor.execute("""
+        SELECT token, session_id, device_label, ip_address, created_at, last_seen_at, expires_at
+        FROM user_sessions
+        WHERE user_id = ? AND expires_at > ?
+        ORDER BY COALESCE(last_seen_at, created_at) DESC
+    """, (user_id, now_iso))
+    rows = cursor.fetchall()
+    conn.close()
+    sessions: List[Dict[str, Any]] = []
+    for r in rows:
+        sid = r["session_id"] or r["token"][:12]
+        sessions.append({
+            "session_id": sid,
+            "device_label": r["device_label"] or "Web Browser",
+            "ip_address": r["ip_address"] or "",
+            "created_at": r["created_at"],
+            "last_seen_at": r["last_seen_at"] or r["created_at"],
+            "expires_at": r["expires_at"],
+            "is_current": bool(current_token and (r["token"] == current_hash or r["token"] == current_token)),
+        })
+    return sessions
+
+def revoke_session_by_id(user_id: str, session_id: str) -> bool:
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "DELETE FROM user_sessions WHERE user_id = ? AND (session_id = ? OR substr(token, 1, 12) = ?)",
+        (user_id, session_id, session_id)
+    )
+    deleted = cursor.rowcount > 0
+    conn.commit()
+    conn.close()
+    return deleted
+
+def cleanup_expired_sessions() -> int:
+    conn = get_connection()
+    cursor = conn.cursor()
+    now_iso = datetime.utcnow().isoformat()
+    cursor.execute("DELETE FROM user_sessions WHERE expires_at <= ?", (now_iso,))
+    deleted = cursor.rowcount
+    conn.commit()
+    conn.close()
+    return deleted
+
+def update_user_password(user_id: str, password_hash: str, salt: str) -> bool:
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "UPDATE users SET password_hash = ?, salt = ? WHERE id = ?",
+        (password_hash, salt, user_id)
+    )
+    updated = cursor.rowcount > 0
+    conn.commit()
+    conn.close()
+    return updated
 
 def delete_user(user_id: str) -> bool:
     conn = get_connection()

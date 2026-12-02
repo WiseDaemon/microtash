@@ -1,10 +1,11 @@
-from fastapi import APIRouter, HTTPException, Query, Header
-from typing import List, Optional, Dict, Any
+from fastapi import APIRouter, HTTPException, Query, Depends
+from typing import List, Dict, Any
 from app.models import (
     SubstackNote, NoteCreateRequest, IdeaRestackRequest,
     SubstackComment, CommentCreateRequest, SubscriptionRequest, Subscription
 )
 from app import database
+from app.auth import get_current_user
 
 router = APIRouter(prefix="/api/substack", tags=["Substack"])
 
@@ -13,8 +14,10 @@ def list_notes(limit: int = Query(50, description="Max notes to return")):
     return database.get_substack_notes(limit=limit)
 
 @router.post("/notes", response_model=SubstackNote)
-def create_note(req: NoteCreateRequest):
+def create_note(req: NoteCreateRequest, user: Dict[str, Any] = Depends(get_current_user)):
     data = req.dict()
+    data["author_name"] = user.get("full_name") or user["username"]
+    data["author_handle"] = user["username"]
     return database.create_substack_note(data)
 
 @router.post("/notes/{note_id}/like", response_model=SubstackNote)
@@ -41,16 +44,9 @@ def get_idea_comments(idea_id: str):
     return database.get_comments_for_idea(idea_id)
 
 @router.post("/ideas/{idea_id}/comments", response_model=SubstackComment)
-def add_idea_comment(idea_id: str, req: CommentCreateRequest, authorization: Optional[str] = Header(None)):
-    user_id = "community"
-    user_name = req.user_name or "Curated Reader"
-
-    if authorization and authorization.startswith("Bearer "):
-        token = authorization.split(" ")[1]
-        session = database.validate_session_token(token)
-        if session:
-            user_id = session["id"]
-            user_name = session["full_name"] or session["username"]
+def add_idea_comment(idea_id: str, req: CommentCreateRequest, user: Dict[str, Any] = Depends(get_current_user)):
+    user_id = user["id"]
+    user_name = user.get("full_name") or user["username"]
 
     return database.create_substack_comment(
         idea_id=idea_id,
@@ -61,30 +57,17 @@ def add_idea_comment(idea_id: str, req: CommentCreateRequest, authorization: Opt
     )
 
 @router.post("/subscribe")
-def toggle_subscription(req: SubscriptionRequest, authorization: Optional[str] = Header(None)):
-    user_id = "user_demo"
-    if authorization and authorization.startswith("Bearer "):
-        token = authorization.split(" ")[1]
-        session = database.validate_session_token(token)
-        if session:
-            user_id = session["id"]
-
+def toggle_subscription(req: SubscriptionRequest, user: Dict[str, Any] = Depends(get_current_user)):
     return database.toggle_substack_subscription(
-        user_id=user_id,
+        user_id=user["id"],
         target_name=req.target_name,
         target_type=req.target_type,
         target_handle=req.target_handle
     )
 
 @router.get("/subscriptions", response_model=List[Subscription])
-def get_subscriptions(authorization: Optional[str] = Header(None)):
-    user_id = "user_demo"
-    if authorization and authorization.startswith("Bearer "):
-        token = authorization.split(" ")[1]
-        session = database.validate_session_token(token)
-        if session:
-            user_id = session["id"]
-    return database.get_user_substack_subscriptions(user_id)
+def get_subscriptions(user: Dict[str, Any] = Depends(get_current_user)):
+    return database.get_user_substack_subscriptions(user["id"])
 
 @router.get("/publications")
 def list_publications():

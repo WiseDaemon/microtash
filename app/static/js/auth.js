@@ -131,6 +131,8 @@ function openAuthModal(tab = 'login') {
   clearAlert();
   if (!window.currentUser) {
     switchAuthTab(tab);
+  } else {
+    loadActiveSessions();
   }
   modal.classList.remove('hidden');
   modal.classList.add('flex');
@@ -428,8 +430,74 @@ function completeOnboardingJourney() {
   if (typeof triggerCelebrationConfetti === 'function') triggerCelebrationConfetti();
 }
 
+function escapeHtml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+window.escapeHtml = escapeHtml;
+
+async function loadActiveSessions() {
+  const listEl = document.getElementById('profile-sessions-list');
+  if (!listEl || !authState.token) return;
+  listEl.innerHTML = '<p class="text-[11px] text-slate-400">Loading active sessions...</p>';
+  try {
+    const res = await fetch('/api/auth/sessions');
+    if (!res.ok) throw new Error('Failed to load sessions');
+    const data = await res.json();
+    const sessions = data.sessions || [];
+    if (!sessions.length) {
+      listEl.innerHTML = '<p class="text-[11px] text-slate-400">No active sessions found.</p>';
+      return;
+    }
+    listEl.innerHTML = sessions.map(s => `
+      <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white border border-slate-200 text-left">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span class="text-[11px] font-bold text-slate-800 truncate">${escapeHtml(s.device_label || 'Web Browser')}</span>
+            ${s.is_current ? '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[9px] font-bold">This device</span>' : ''}
+          </div>
+          <p class="text-[10px] text-slate-400 truncate">${s.ip_address ? escapeHtml(s.ip_address) + ' • ' : ''}Active ${escapeHtml((s.last_seen_at || '').slice(0, 10))}</p>
+        </div>
+        ${s.is_current ? '' : `<button type="button" onclick="revokeSession('${escapeHtml(s.session_id)}')" class="shrink-0 px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold cursor-pointer">Revoke</button>`}
+      </div>
+    `).join('');
+  } catch (err) {
+    listEl.innerHTML = '<p class="text-[11px] text-rose-500">Unable to load sessions.</p>';
+  }
+}
+
+async function revokeSession(sessionId) {
+  try {
+    const res = await fetch(`/api/auth/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' });
+    if (res.ok) {
+      await loadActiveSessions();
+    }
+  } catch (e) {}
+}
+
+async function logoutAllDevices() {
+  try {
+    await fetch('/api/auth/logout-all', { method: 'POST' });
+  } catch (e) {}
+  localStorage.removeItem('microstash_auth_token');
+  localStorage.removeItem('microstash_auth_user');
+  authState.token = null;
+  authState.user = null;
+  updateAuthUI();
+  closeAuthModal();
+  if (typeof showToast === 'function') showToast('Signed out from all devices.', 'lock');
+}
+
 // Expose globals for inline event handlers
 window.loginAsDemo = loginAsDemo;
+window.loadActiveSessions = loadActiveSessions;
+window.revokeSession = revokeSession;
+window.logoutAllDevices = logoutAllDevices;
 window.openOnboardingJourney = openOnboardingJourney;
 window.closeOnboardingJourney = closeOnboardingJourney;
 window.setOnboardingStep = setOnboardingStep;

@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, Depends, Query
 from typing import List, Dict, Any, Optional
 from app.models import Stash, StashCreate, SharedStashDetail
 from app import database
-from app.auth import get_optional_user
+from app.auth import get_optional_user, get_current_user
 
 router = APIRouter(prefix="/api/stashes", tags=["Stashes"])
 
@@ -37,23 +37,35 @@ def get_stash(stash_id: str):
         raise HTTPException(status_code=404, detail="Stash not found")
     return stash
 
+def _require_stash_owner(stash_id: str, user_id: str) -> Dict[str, Any]:
+    stash = database.get_stash_by_id(stash_id)
+    if not stash:
+        raise HTTPException(status_code=404, detail="Stash not found")
+    if stash.get("owner_user_id") != user_id:
+        raise HTTPException(status_code=403, detail="You do not have permission to modify this stash.")
+    return stash
+
 @router.post("", response_model=Stash)
-def create_stash(payload: StashCreate, user: Optional[Dict[str, Any]] = Depends(get_optional_user)):
-    owner_id = user["id"] if user else "community"
+def create_stash(payload: StashCreate, user: Dict[str, Any] = Depends(get_current_user)):
     return database.create_stash(
         title=payload.title,
         description=payload.description,
         icon=payload.icon,
         color=payload.color,
-        owner_user_id=owner_id,
+        owner_user_id=user["id"],
         is_public=payload.is_public
     )
 
 @router.post("/{stash_id}/publish")
-def publish_stash(stash_id: str, payload: Optional[Dict[str, bool]] = None):
+def publish_stash(
+    stash_id: str,
+    payload: Optional[Dict[str, bool]] = None,
+    user: Dict[str, Any] = Depends(get_current_user)
+):
     """
     Toggles public community sharing for a stash, generating a public vanity share link.
     """
+    _require_stash_owner(stash_id, user["id"])
     is_public = True if payload is None else payload.get("is_public", True)
     updated = database.publish_stash(stash_id, is_public=is_public)
     if not updated:
@@ -67,12 +79,11 @@ def publish_stash(stash_id: str, payload: Optional[Dict[str, bool]] = None):
     }
 
 @router.post("/{stash_id}/clone")
-def clone_stash_to_library(stash_id: str, user: Optional[Dict[str, Any]] = Depends(get_optional_user)):
+def clone_stash_to_library(stash_id: str, user: Dict[str, Any] = Depends(get_current_user)):
     """
     Clones a public shared stash directly into the learner's personal collection.
     """
-    owner_id = user["id"] if user else "community"
-    cloned = database.clone_stash(stash_id, new_owner_id=owner_id)
+    cloned = database.clone_stash(stash_id, new_owner_id=user["id"])
     if not cloned:
         raise HTTPException(status_code=404, detail="Source stash not found")
     return {
@@ -82,7 +93,8 @@ def clone_stash_to_library(stash_id: str, user: Optional[Dict[str, Any]] = Depen
     }
 
 @router.post("/{stash_id}/ideas")
-def add_idea(stash_id: str, payload: Dict[str, str]):
+def add_idea(stash_id: str, payload: Dict[str, str], user: Dict[str, Any] = Depends(get_current_user)):
+    _require_stash_owner(stash_id, user["id"])
     idea_id = payload.get("idea_id")
     if not idea_id:
         raise HTTPException(status_code=400, detail="Missing idea_id")
@@ -92,6 +104,7 @@ def add_idea(stash_id: str, payload: Dict[str, str]):
     return {"status": "ok", "message": "Idea added to stash"}
 
 @router.delete("/{stash_id}/ideas/{idea_id}")
-def remove_idea(stash_id: str, idea_id: str):
+def remove_idea(stash_id: str, idea_id: str, user: Dict[str, Any] = Depends(get_current_user)):
+    _require_stash_owner(stash_id, user["id"])
     database.remove_idea_from_stash(stash_id, idea_id)
     return {"status": "ok", "message": "Idea removed from stash"}

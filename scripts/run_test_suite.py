@@ -271,7 +271,22 @@ def test_compliance_and_static_assets():
         assert res_asset.status_code == 200, f"Static asset {asset} failed with {res_asset.status_code}"
     print("       [OK] All CSS, swipe engine, audio, and share static assets returned 200.")
 
-    res_del = client.post("/api/user/delete-account")
+    # Unauthenticated delete-account must be rejected (401)
+    res_del_unauth = client.post("/api/user/delete-account")
+    assert res_del_unauth.status_code == 401
+
+    # Authenticated user can purge their own account
+    import uuid
+    tmp_u = f"purge_{uuid.uuid4().hex[:6]}"
+    res_reg = client.post("/api/auth/register", json={
+        "email": f"{tmp_u}@microstash.app",
+        "username": tmp_u,
+        "password": "Password123!",
+        "full_name": "Purge Test"
+    })
+    assert res_reg.status_code == 200
+    tmp_token = res_reg.json()["access_token"]
+    res_del = client.post("/api/user/delete-account", headers={"Authorization": f"Bearer {tmp_token}"})
     assert res_del.status_code == 200
     assert res_del.json()["status"] == "ok"
     print("       [OK] Google Play mandatory account/data purge endpoint (/api/user/delete-account) verified.")
@@ -466,6 +481,15 @@ def test_social_learning_and_notifications():
     import uuid
     deck_title = f"Billionaire Frameworks {uuid.uuid4().hex[:4]}"
 
+    # Unauthenticated stash creation must be rejected (401)
+    client.cookies.clear()
+    assert client.post("/api/stashes", json={"title": "Unauth", "description": "No"}).status_code == 401
+
+    # Login as demo user for authenticated stash ownership flow
+    res_auth = client.post("/api/auth/login", json={"login": "demo", "password": "demo1234"})
+    assert res_auth.status_code == 200
+    auth_headers = {"Authorization": f"Bearer {res_auth.json()['access_token']}"}
+
     # 1. Create a personal stash
     res_create = client.post("/api/stashes", json={
         "title": deck_title,
@@ -473,7 +497,7 @@ def test_social_learning_and_notifications():
         "icon": "brain",
         "color": "indigo",
         "is_public": False
-    })
+    }, headers=auth_headers)
     assert res_create.status_code == 200
     stash = res_create.json()
     stash_id = stash["id"]
@@ -483,12 +507,12 @@ def test_social_learning_and_notifications():
     res_ideas = client.get("/api/ideas")
     assert res_ideas.status_code == 200
     first_idea_id = res_ideas.json()[0]["id"]
-    res_add = client.post(f"/api/stashes/{stash_id}/ideas", json={"idea_id": first_idea_id})
+    res_add = client.post(f"/api/stashes/{stash_id}/ideas", json={"idea_id": first_idea_id}, headers=auth_headers)
     assert res_add.status_code == 200
     print(f"       [OK] Added mental model '{first_idea_id}' to the stash.")
 
     # 3. Publish to Community library
-    res_pub = client.post(f"/api/stashes/{stash_id}/publish", json={"is_public": True})
+    res_pub = client.post(f"/api/stashes/{stash_id}/publish", json={"is_public": True}, headers=auth_headers)
     assert res_pub.status_code == 200
     pub_data = res_pub.json()
     assert pub_data["is_public"] is True
@@ -518,7 +542,7 @@ def test_social_learning_and_notifications():
     print("       [OK] Direct web share route (/share/stash/{slug}) returned 200 HTML.")
 
     # 7. Clone shared stash to learner's personal library
-    res_clone = client.post(f"/api/stashes/{stash_id}/clone")
+    res_clone = client.post(f"/api/stashes/{stash_id}/clone", headers=auth_headers)
     assert res_clone.status_code == 200
     clone_data = res_clone.json()
     assert clone_data["status"] == "ok"
@@ -554,6 +578,10 @@ def test_social_learning_and_notifications():
 # ==============================================================================
 def test_substack_ecosystem():
     print("[11/15] Verifying Substack Ecosystem (Notes, Restacks, Reader, Subscriptions & Discussions)...")
+    res_auth = client.post("/api/auth/login", json={"login": "demo", "password": "demo1234"})
+    assert res_auth.status_code == 200
+    auth_headers = {"Authorization": f"Bearer {res_auth.json()['access_token']}"}
+
     # 1. Test listing notes
     res_notes = client.get("/api/substack/notes")
     assert res_notes.status_code == 200
@@ -561,12 +589,14 @@ def test_substack_ecosystem():
     assert len(notes) >= 4
     print(f"       [OK] Substack Notes feed verified ({len(notes)} notes).")
 
-    # 2. Test posting a new note
+    # 2. Test posting a new note (requires auth)
+    client.cookies.clear()
+    assert client.post("/api/substack/notes", json={"content": "Unauth"}).status_code == 401
     res_post_note = client.post("/api/substack/notes", json={
         "content": "First-principles thinking deconstructs problems to immutable physics.",
         "author_name": "Test Scholar",
         "author_handle": "scholar"
-    })
+    }, headers=auth_headers)
     assert res_post_note.status_code == 200
     new_note = res_post_note.json()
     assert new_note["content"] == "First-principles thinking deconstructs problems to immutable physics."
@@ -600,7 +630,7 @@ def test_substack_ecosystem():
     res_add_comm = client.post("/api/substack/ideas/idea_inversion/comments", json={
         "comment_text": "Inversion saved our release schedule last Friday.",
         "user_name": "Verified Builder"
-    })
+    }, headers=auth_headers)
     assert res_add_comm.status_code == 200
     assert res_add_comm.json()["comment_text"] == "Inversion saved our release schedule last Friday."
     print("       [OK] Comment submission to Substack discussion operational.")
@@ -609,7 +639,7 @@ def test_substack_ecosystem():
     res_subs = client.post("/api/substack/subscribe", json={
         "target_type": "publication",
         "target_name": "The Mental Model Review"
-    })
+    }, headers=auth_headers)
     assert res_subs.status_code == 200
     assert "subscribed" in res_subs.json()
     print("       [OK] 1-Click Substack publication subscription operational.")
@@ -756,7 +786,17 @@ def test_milestone1_regressions():
     ideas_pre = database.get_ideas()
     assert all(i.next_review_date is not None for i in ideas_pre), "Pre-condition failed: NULL next_review_date found"
 
-    res_del = client.post("/api/user/delete-account")
+    import uuid as _uuid
+    _u = f"m3purge_{_uuid.uuid4().hex[:6]}"
+    _reg = client.post("/api/auth/register", json={
+        "email": f"{_u}@microstash.app",
+        "username": _u,
+        "password": "Password123!",
+        "full_name": "M3 Purge"
+    })
+    assert _reg.status_code == 200
+    _tok = _reg.json()["access_token"]
+    res_del = client.post("/api/user/delete-account", headers={"Authorization": f"Bearer {_tok}"})
     assert res_del.status_code == 200, f"Account deletion failed with {res_del.status_code}"
 
     ideas_post = database.get_ideas()
@@ -906,6 +946,67 @@ def test_milestone3_regressions():
 # ==============================================================================
 # MAIN TEST EXECUTION RUNNER
 # ==============================================================================
+def test_security_and_session_hardening():
+    print("[16/16] Verifying Security Headers, Session Hashing, Ownership & Rate Limiting...")
+    import uuid
+    from app.rate_limit import auth_rate_limiter
+
+    auth_rate_limiter.reset()
+
+    # 1. Security headers on home page
+    res_home = client.get("/")
+    assert res_home.status_code == 200
+    assert res_home.headers.get("x-content-type-options") == "nosniff"
+    assert res_home.headers.get("x-frame-options") == "DENY"
+    assert res_home.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
+    print("       [OK] Security response headers verified.")
+
+    # 2. Register User A & User B, verify hashed session token in DB
+    ua = f"sec_a_{uuid.uuid4().hex[:6]}"
+    ub = f"sec_b_{uuid.uuid4().hex[:6]}"
+    reg_a = client.post("/api/auth/register", json={"email": f"{ua}@test.app", "username": ua, "password": "Password123!"})
+    reg_b = client.post("/api/auth/register", json={"email": f"{ub}@test.app", "username": ub, "password": "Password123!"})
+    assert reg_a.status_code == 200 and reg_b.status_code == 200
+    tok_a = reg_a.json()["access_token"]
+    tok_b = reg_b.json()["access_token"]
+    hdr_a = {"Authorization": f"Bearer {tok_a}"}
+    hdr_b = {"Authorization": f"Bearer {tok_b}"}
+
+    conn = database.get_connection()
+    raw_match = conn.execute("SELECT COUNT(*) FROM user_sessions WHERE token = ?", (tok_a,)).fetchone()[0]
+    conn.close()
+    assert raw_match == 0, "Raw JWT must not be stored in user_sessions; expected SHA-256 hash."
+    print("       [OK] Session tokens are SHA-256 hashed in SQLite.")
+
+    # 3. Cross-user stash ownership check (403 Forbidden)
+    st = client.post("/api/stashes", json={"title": "User A Private", "description": "Owned by A", "is_public": False}, headers=hdr_a)
+    assert st.status_code == 200
+    stash_id = st.json()["id"]
+    res_forbid = client.post(f"/api/stashes/{stash_id}/publish", json={"is_public": True}, headers=hdr_b)
+    assert res_forbid.status_code == 403
+    print("       [OK] Cross-user stash modification blocked with 403 Forbidden.")
+
+    # 4. Active sessions list & logout-all
+    sess_res = client.get("/api/auth/sessions", headers=hdr_a)
+    assert sess_res.status_code == 200
+    assert len(sess_res.json()["sessions"]) >= 1
+    assert client.post("/api/auth/logout-all", headers=hdr_a).status_code == 200
+    assert client.get("/api/auth/me", headers=hdr_a).status_code == 401
+    print("       [OK] Session listing and /api/auth/logout-all verified.")
+
+    # 5. Auth rate limiting (429 after 10 requests in window)
+    auth_rate_limiter.reset()
+    got_429 = False
+    for _ in range(12):
+        r = client.post("/api/auth/login", json={"login": ub, "password": "wrong_password"})
+        if r.status_code == 429:
+            got_429 = True
+            break
+    assert got_429, "Expected 429 Too Many Requests from auth_rate_limiter"
+    auth_rate_limiter.reset()
+    print("       [OK] Auth brute-force rate limiting (429) verified.")
+
+
 if __name__ == "__main__":
     print("====================================================================")
     print("  [*] MICROSTASH AUTOMATED VERIFICATION & ISOLATION TEST SUITE [*]")
@@ -949,6 +1050,7 @@ if __name__ == "__main__":
         test_milestone1_regressions()
         test_milestone2_regressions()
         test_milestone3_regressions()
+        test_security_and_session_hardening()
 
         # 4. Verify production database invariant (zero contamination)
         assert_production_db_untouched(initial_mtime, initial_users, initial_stashes)
@@ -962,7 +1064,7 @@ if __name__ == "__main__":
         teardown_isolated_test_database(ACTIVE_TEST_DB, preserve=False)
 
         print("====================================================================")
-        print("  [SUCCESS] ALL 15/15 TEST SUITES PASSED WITH 100% ISOLATION! [SUCCESS]")
+        print("  [SUCCESS] ALL 16/16 TEST SUITES PASSED WITH 100% ISOLATION! [SUCCESS]")
         print("====================================================================")
     except Exception as e:
         print(f"\n[ERROR] TEST RUN FAILED: {e}")

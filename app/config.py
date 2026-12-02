@@ -1,6 +1,7 @@
 import os
+import secrets
 from pathlib import Path
-from typing import Optional, Union
+from typing import Optional, Union, List
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -9,13 +10,34 @@ load_dotenv(BASE_DIR / ".env")
 class Settings:
     APP_NAME: str = "Microstash — The Mental Model Gym"
     APP_TAGLINE: str = "Stop hoarding ideas. Start wiring them into your brain."
+    ENVIRONMENT: str = os.getenv("ENVIRONMENT", "development").strip().lower()
     HOST: str = os.getenv("HOST", "0.0.0.0")
     PORT: int = int(os.getenv("PORT", "8000"))
-    
+
     # Authentication & Session Security
-    JWT_SECRET: str = os.getenv("JWT_SECRET", "microstash_vault_jwt_secret_key_2026_super_secure_token")
+    _raw_jwt_secret: str = os.getenv("JWT_SECRET", "").strip()
+    if not _raw_jwt_secret:
+        if ENVIRONMENT == "production":
+            raise RuntimeError("CRITICAL: JWT_SECRET environment variable must be set in production.")
+        # Ephemeral or dev-only secret; never ship a hardcoded secret in production
+        _raw_jwt_secret = os.getenv("DEV_JWT_SECRET") or "dev_only_microstash_ephemeral_" + secrets.token_hex(16)
+    JWT_SECRET: str = _raw_jwt_secret
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRY_DAYS: int = int(os.getenv("JWT_EXPIRY_DAYS", "30"))
+    COOKIE_SECURE: bool = (
+        os.getenv("COOKIE_SECURE", "").strip().lower() == "true"
+        or ENVIRONMENT == "production"
+    )
+
+    # CORS Allowed Origins
+    ALLOWED_ORIGINS: List[str] = [
+        o.strip()
+        for o in os.getenv(
+            "ALLOWED_ORIGINS",
+            "http://localhost:8000,http://127.0.0.1:8000,https://microstash.onrender.com"
+        ).split(",")
+        if o.strip()
+    ]
     
     # API Keys
     NVIDIA_API_KEY: str = os.getenv("NVIDIA_API_KEY", "")

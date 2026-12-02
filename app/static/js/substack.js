@@ -63,14 +63,14 @@ function renderSubstackNotes(notes) {
     let quoteBlock = "";
     if (note.referenced_idea_id) {
       quoteBlock = `
-        <div class="mt-3 p-3.5 rounded-xl bg-slate-50 border-l-4 border-[#ff6719] border border-slate-200 transition hover:border-[#ff6719] cursor-pointer" onclick="openDeepDiveModal('${note.referenced_idea_id}')">
+        <div class="mt-3 p-3.5 rounded-xl bg-slate-50 border-l-4 border-[#ff6719] border border-slate-200 transition hover:border-[#ff6719] cursor-pointer" onclick="openDeepDiveModal('${escapeHtml(note.referenced_idea_id)}')">
           <div class="flex items-center gap-1.5 text-[10px] uppercase font-bold text-[#ff6719] tracking-wider mb-1">
             <span class="material-symbols-outlined text-[13px]">psychology</span>
-            <span>${note.referenced_idea_title || "Mental Model"}</span>
-            <span class="text-slate-400">• ${note.referenced_idea_author || "Curated"}</span>
+            <span>${escapeHtml(note.referenced_idea_title || "Mental Model")}</span>
+            <span class="text-slate-400">• ${escapeHtml(note.referenced_idea_author || "Curated")}</span>
           </div>
           <p class="text-xs text-slate-700 italic font-serif leading-snug">
-            "${note.referenced_idea_quote || ''}"
+            "${escapeHtml(note.referenced_idea_quote || '')}"
           </p>
         </div>
       `;
@@ -339,9 +339,9 @@ function renderIdeaComments(comments, ideaId) {
       <div class="p-3.5 rounded-xl bg-white border border-slate-200 shadow-2xs space-y-1.5">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2">
-            <img src="${avatar}" alt="${c.user_name}" class="w-6 h-6 rounded-full object-cover" />
-            <span class="font-headline font-bold text-xs text-slate-900">${c.user_name}</span>
-            <span class="text-[10px] text-slate-400">${timeAgo}</span>
+            <img src="${escapeHtml(avatar)}" alt="${escapeHtml(c.user_name)}" class="w-6 h-6 rounded-full object-cover" />
+            <span class="font-headline font-bold text-xs text-slate-900">${escapeHtml(c.user_name)}</span>
+            <span class="text-[10px] text-slate-400">${escapeHtml(timeAgo)}</span>
           </div>
           <button class="flex items-center gap-1 text-[11px] text-slate-500 hover:text-rose-500 transition">
             <span class="material-symbols-outlined text-[13px]">favorite</span>
@@ -349,7 +349,7 @@ function renderIdeaComments(comments, ideaId) {
           </button>
         </div>
         <p class="text-xs text-slate-700 leading-relaxed pl-8">
-          ${c.comment_text}
+          ${escapeHtml(c.comment_text)}
         </p>
       </div>
     `;
