@@ -2541,7 +2541,7 @@ function updateStitchHeroCard() {
 
   const summaryText = getIdeaText(idea, 'summary');
   const summaryEl = document.getElementById("card-summary");
-  if (summaryEl) summaryEl.textContent = summaryText || "";
+  if (summaryEl) summaryEl.innerHTML = renderMarkdownDetailed(summaryText || "");
 
   // Detailed Breakdown on card
   const detailedText = getIdeaText(idea, 'detailed_explanation');
