@@ -81,7 +81,7 @@ function updateAuthUI() {
     // Header representation
     if (userLabel) userLabel.textContent = `@${user.username}`;
     if (loginBtn) {
-      loginBtn.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-secondary/20 border border-secondary/40 text-xs font-bold text-secondary hover:bg-secondary/30 transition shadow-sm";
+      loginBtn.className = "flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 hover:bg-emerald-100 transition shadow-2xs cursor-pointer";
     }
 
     // Modal profile view
@@ -100,12 +100,22 @@ function updateAuthUI() {
 
       const emailEl = document.getElementById('profile-email');
       if (emailEl) emailEl.textContent = user.email;
+
+      const levelEl = document.getElementById('profile-reading-level');
+      if (levelEl) {
+        const lvl = localStorage.getItem('microstash_reading_level') || 'casual';
+        levelEl.textContent = lvl === 'avid' ? 'Avid (Deep & Rigorous)' : 'Casual (Clear English)';
+      }
+      const goalEl = document.getElementById('profile-daily-goal');
+      if (goalEl) {
+        goalEl.textContent = localStorage.getItem('microstash_daily_goal') || '5 min / day';
+      }
     }
   } else {
     // Guest representation
     if (userLabel) userLabel.textContent = 'Sign In';
     if (loginBtn) {
-      loginBtn.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary/20 border border-primary/40 text-xs font-bold text-primary hover:bg-primary/30 transition shadow-sm";
+      loginBtn.className = "flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition shadow-sm cursor-pointer";
     }
 
     // Modal tabs view
@@ -208,7 +218,10 @@ async function handleAuthLogin(e) {
 
     setTimeout(() => {
       closeAuthModal();
-    }, 800);
+      if (!localStorage.getItem('microstash_onboarded')) {
+        openOnboardingJourney(1);
+      }
+    }, 600);
   } catch (err) {
     console.error("Login error:", err);
     showAlert("Network or server error during sign in.");
@@ -268,7 +281,10 @@ async function handleAuthRegister(e) {
 
     setTimeout(() => {
       closeAuthModal();
-    }, 800);
+      if (!localStorage.getItem('microstash_onboarded')) {
+        openOnboardingJourney(1);
+      }
+    }, 600);
   } catch (err) {
     console.error("Registration error:", err);
     showAlert("Network error during registration.");
@@ -320,7 +336,107 @@ document.addEventListener("DOMContentLoaded", () => {
   initAuth();
 });
 
+// 7. 1-Click Demo Login & 3-Step Onboarding Journey
+function loginAsDemo() {
+  const idInput = document.getElementById('login-identifier');
+  const pwInput = document.getElementById('login-password');
+  if (idInput) idInput.value = 'demo';
+  if (pwInput) pwInput.value = 'demo1234';
+  handleAuthLogin();
+}
+
+let onboardingSelectedTopics = [];
+let onboardingSelectedGoal = '5 min / day';
+
+function openOnboardingJourney(step = 1) {
+  const modal = document.getElementById('onboarding-journey-modal');
+  if (!modal) return;
+  setOnboardingStep(step);
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function closeOnboardingJourney() {
+  const modal = document.getElementById('onboarding-journey-modal');
+  if (!modal) return;
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+  try {
+    localStorage.setItem('microstash_onboarded', 'true');
+  } catch (e) {}
+}
+
+function setOnboardingStep(step) {
+  [1, 2, 3].forEach(n => {
+    const el = document.getElementById(`onb-step-${n}`);
+    if (el) el.classList.toggle('hidden', n !== step);
+  });
+  const badge = document.getElementById('onb-step-badge');
+  if (badge) badge.textContent = `Step ${step} of 3`;
+  const fill = document.getElementById('onb-progress-fill');
+  if (fill) fill.style.width = `${Math.round((step / 3) * 100)}%`;
+}
+
+function selectOnboardingLevel(level) {
+  if (typeof setReadingLevel === 'function') setReadingLevel(level);
+  const cBtn = document.getElementById('onb-level-casual');
+  const aBtn = document.getElementById('onb-level-avid');
+  if (cBtn && aBtn) {
+    if (level === 'avid') {
+      aBtn.className = 'p-4 rounded-2xl border-2 border-blue-600 bg-blue-50/70 text-left transition cursor-pointer';
+      cBtn.className = 'p-4 rounded-2xl border border-slate-200 bg-white hover:border-slate-300 text-left transition cursor-pointer';
+    } else {
+      cBtn.className = 'p-4 rounded-2xl border-2 border-blue-600 bg-blue-50/70 text-left transition cursor-pointer';
+      aBtn.className = 'p-4 rounded-2xl border border-slate-200 bg-white hover:border-slate-300 text-left transition cursor-pointer';
+    }
+  }
+}
+
+function toggleOnboardingTopic(topic, btn) {
+  const idx = onboardingSelectedTopics.indexOf(topic);
+  if (idx >= 0) {
+    onboardingSelectedTopics.splice(idx, 1);
+    if (btn) btn.className = 'onb-topic-btn px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 hover:border-blue-400 transition cursor-pointer';
+  } else {
+    onboardingSelectedTopics.push(topic);
+    if (btn) btn.className = 'onb-topic-btn px-3.5 py-2 rounded-xl border-2 border-blue-600 bg-blue-50 text-xs font-bold text-blue-800 transition cursor-pointer';
+  }
+}
+
+function selectOnboardingGoal(goal, btn) {
+  onboardingSelectedGoal = goal;
+  document.querySelectorAll('.onb-goal-btn').forEach(b => {
+    b.className = 'onb-goal-btn p-3 rounded-xl border border-slate-200 bg-white text-center transition cursor-pointer';
+  });
+  if (btn) {
+    btn.className = 'onb-goal-btn p-3 rounded-xl border-2 border-blue-600 bg-blue-50 text-center transition cursor-pointer';
+  }
+}
+
+function completeOnboardingJourney() {
+  try {
+    localStorage.setItem('microstash_daily_goal', onboardingSelectedGoal);
+    localStorage.setItem('microstash_user_topics', JSON.stringify(onboardingSelectedTopics));
+    localStorage.setItem('microstash_onboarded', 'true');
+  } catch (e) {}
+
+  if (onboardingSelectedTopics.length > 0 && typeof filterByTopic === 'function') {
+    filterByTopic(onboardingSelectedTopics[0]);
+  }
+  updateAuthUI();
+  closeOnboardingJourney();
+  if (typeof triggerCelebrationConfetti === 'function') triggerCelebrationConfetti();
+}
+
 // Expose globals for inline event handlers
+window.loginAsDemo = loginAsDemo;
+window.openOnboardingJourney = openOnboardingJourney;
+window.closeOnboardingJourney = closeOnboardingJourney;
+window.setOnboardingStep = setOnboardingStep;
+window.selectOnboardingLevel = selectOnboardingLevel;
+window.toggleOnboardingTopic = toggleOnboardingTopic;
+window.selectOnboardingGoal = selectOnboardingGoal;
+window.completeOnboardingJourney = completeOnboardingJourney;
 window.openAuthModal = openAuthModal;
 window.closeAuthModal = closeAuthModal;
 window.switchAuthTab = switchAuthTab;
