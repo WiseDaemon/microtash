@@ -3140,28 +3140,29 @@ window.closeBookDetailModal = closeBookDetailModal;
 
 // 1. Progressive Disclosure 4-Slide Deep Dive System
 function setDeepDiveSlide(slideNum) {
+  const target = slideNum === 5 ? 5 : 4;
   [1, 2, 3, 4, 5].forEach(n => {
     const slide = document.getElementById(`modal-slide-${n}`);
     const pill = document.getElementById(`pill-slide-${n}`);
     if (slide) {
-      if (n === slideNum) {
+      if (n === target) {
         slide.classList.remove("hidden");
       } else {
         slide.classList.add("hidden");
       }
     }
     if (pill) {
-      if (n === slideNum) {
+      if (n === target) {
         if (n === 5) {
-          pill.className = "flex-1 min-w-[85px] py-1.5 px-2 rounded-xl text-xs font-bold text-white bg-[#ff6719] shadow-sm transition text-center flex items-center justify-center gap-1";
+          pill.className = "flex-1 py-2 px-3 rounded-xl text-xs font-bold text-white bg-[#ff6719] shadow-sm transition text-center flex items-center justify-center gap-1.5 cursor-pointer";
         } else {
-          pill.className = "flex-1 min-w-[80px] py-1.5 px-2 rounded-xl text-xs font-bold text-white bg-blue-600 shadow-2xs transition text-center flex items-center justify-center gap-1";
+          pill.className = "flex-1 py-2 px-3 rounded-xl text-xs font-bold text-white bg-blue-600 shadow-2xs transition text-center flex items-center justify-center gap-1.5 cursor-pointer";
         }
       } else {
         if (n === 5) {
-          pill.className = "flex-1 min-w-[85px] py-1.5 px-2 rounded-xl text-xs font-bold text-[#ff6719] bg-[#ff6719]/10 border border-[#ff6719]/30 transition text-center hover:bg-[#ff6719]/20 flex items-center justify-center gap-1";
+          pill.className = "flex-1 py-2 px-3 rounded-xl text-xs font-bold text-[#ff6719] bg-[#ff6719]/10 border border-[#ff6719]/30 transition text-center hover:bg-[#ff6719]/20 flex items-center justify-center gap-1.5 cursor-pointer";
         } else {
-          pill.className = "flex-1 min-w-[80px] py-1.5 px-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-50 border border-slate-200 transition text-center hover:bg-slate-100 flex items-center justify-center gap-1";
+          pill.className = "flex-1 py-2 px-3 rounded-xl text-xs font-semibold text-slate-600 bg-slate-50 border border-slate-200 transition text-center hover:bg-slate-100 flex items-center justify-center gap-1.5 cursor-pointer";
         }
       }
     }
@@ -3374,8 +3375,8 @@ async function openDeepDiveModal(ideaId = null) {
     cNoticeEl.textContent = idea.copyright_notice || `Transformative educational commentary & mental model summary of '${idea.source}' by ${idea.author}. All original copyrights remain with the author and publisher under Fair Use.`;
   }
 
-  // Reset to Slide 1
-  setDeepDiveSlide(1);
+  // Default to unified Full Guide tab
+  setDeepDiveSlide(4);
 
   modal.style.display = "flex";
   modal.classList.remove("hidden");
