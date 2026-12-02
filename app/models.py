@@ -24,6 +24,10 @@ class IdeaBase(BaseModel):
     avid_content: Optional[Dict[str, Any]] = Field(None, description="Optional deep/rigorous version for avid readers")
     illustration_url: Optional[str] = Field(None, description="Path or URL to editorial cartoon/illustration for this card")
     illustration_credit: Optional[str] = Field(None, description="Creator attribution for the card illustration")
+    card_format: Optional[str] = Field("framework", description="'framework' | 'contrast' | 'playbook' | 'story'")
+    if_then_trigger: Optional[str] = Field(None, description="Implementation intention: When [situation] -> [mental model move]")
+    related_idea_ids: List[str] = Field(default_factory=list, description="Complementary mental model IDs")
+    sequence_order: int = Field(0, description="Narrative sequence order within a book journey")
 
 class IdeaCreate(IdeaBase):
     pass

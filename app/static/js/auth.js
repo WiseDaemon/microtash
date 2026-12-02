@@ -350,6 +350,52 @@ function loginAsDemo() {
 
 let onboardingSelectedTopics = [];
 let onboardingSelectedGoal = '5 min / day';
+let onboardingSelectedGroup = 'free';
+let onboardingSelectedSublevel = 'Casual';
+
+const ONBOARDING_SUBLEVELS = {
+  free: ['Casual', 'Avid'],
+  paid: ['Operator', 'Executive'],
+  founder: ['Early-Stage', 'Scale-Up'],
+};
+
+function selectOnboardingGroup(group, defaultSub, btn) {
+  onboardingSelectedGroup = group;
+  onboardingSelectedSublevel = defaultSub;
+  document.querySelectorAll('.onb-group-btn').forEach(b => {
+    b.className = 'onb-group-btn p-2.5 rounded-xl border border-slate-200 bg-white text-left transition cursor-pointer';
+  });
+  if (btn) {
+    btn.className = 'onb-group-btn p-2.5 rounded-xl border-2 border-blue-600 bg-blue-50/70 text-left transition cursor-pointer';
+  }
+  const chipsEl = document.getElementById('onb-sublevel-chips');
+  if (chipsEl) {
+    const subs = ONBOARDING_SUBLEVELS[group] || ['Casual', 'Avid'];
+    chipsEl.innerHTML = subs.map((s, idx) => `
+      <button type="button" onclick="selectOnboardingSublevel('${s}', this)" class="onb-sub-btn px-3 py-1 rounded-lg ${idx === 0 ? 'bg-slate-900 text-white font-bold' : 'bg-slate-100 text-slate-700 font-semibold'} text-[11px] cursor-pointer">${s}</button>
+    `).join('');
+  }
+  if (defaultSub === 'Avid' || defaultSub === 'Executive') {
+    selectOnboardingLevel('avid');
+  } else {
+    selectOnboardingLevel('casual');
+  }
+}
+
+function selectOnboardingSublevel(sub, btn) {
+  onboardingSelectedSublevel = sub;
+  document.querySelectorAll('.onb-sub-btn').forEach(b => {
+    b.className = 'onb-sub-btn px-3 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-semibold cursor-pointer';
+  });
+  if (btn) {
+    btn.className = 'onb-sub-btn px-3 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold cursor-pointer';
+  }
+  if (sub === 'Avid' || sub === 'Executive') {
+    selectOnboardingLevel('avid');
+  } else {
+    selectOnboardingLevel('casual');
+  }
+}
 
 function openOnboardingJourney(step = 1) {
   const modal = document.getElementById('onboarding-journey-modal');
@@ -420,6 +466,8 @@ function completeOnboardingJourney() {
   try {
     localStorage.setItem('microstash_daily_goal', onboardingSelectedGoal);
     localStorage.setItem('microstash_user_topics', JSON.stringify(onboardingSelectedTopics));
+    localStorage.setItem('microstash_user_group', onboardingSelectedGroup);
+    localStorage.setItem('microstash_user_sublevel', onboardingSelectedSublevel);
     localStorage.setItem('microstash_onboarded', 'true');
   } catch (e) {}
 
@@ -496,6 +544,8 @@ async function logoutAllDevices() {
 
 // Expose globals for inline event handlers
 window.loginAsDemo = loginAsDemo;
+window.selectOnboardingGroup = selectOnboardingGroup;
+window.selectOnboardingSublevel = selectOnboardingSublevel;
 window.loadActiveSessions = loadActiveSessions;
 window.revokeSession = revokeSession;
 window.logoutAllDevices = logoutAllDevices;

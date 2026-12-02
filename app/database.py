@@ -101,6 +101,10 @@ def init_db(db_path: Optional[Union[str, Path]] = None):
         avid_content TEXT,
         illustration_url TEXT,
         illustration_credit TEXT,
+        card_format TEXT DEFAULT 'framework',
+        if_then_trigger TEXT,
+        related_idea_ids TEXT,
+        sequence_order INTEGER DEFAULT 0,
         created_at TEXT NOT NULL
     );
     """)
@@ -120,7 +124,11 @@ def init_db(db_path: Optional[Union[str, Path]] = None):
         ("dilemma_cache", "TEXT"),
         ("avid_content", "TEXT"),
         ("illustration_url", "TEXT"),
-        ("illustration_credit", "TEXT")
+        ("illustration_credit", "TEXT"),
+        ("card_format", "TEXT DEFAULT 'framework'"),
+        ("if_then_trigger", "TEXT"),
+        ("related_idea_ids", "TEXT"),
+        ("sequence_order", "INTEGER DEFAULT 0")
     ]:
         try:
             cursor.execute(f"ALTER TABLE ideas ADD COLUMN {col} {col_type};")
@@ -631,18 +639,23 @@ def create_idea(data: Dict[str, Any]) -> Idea:
 
     avid_raw = data.get("avid_content")
     avid_json = json.dumps(avid_raw) if isinstance(avid_raw, dict) else avid_raw
+    related_raw = data.get("related_idea_ids") or []
+    related_json = json.dumps(related_raw) if isinstance(related_raw, list) else related_raw
     cursor.execute("""
         INSERT INTO ideas (
             id, title, one_liner, summary, detailed_explanation, example, visual_diagram, boundary, quote, action_item, author, source, source_slug, publisher, copyright_notice, topic,
-            tags, read_time_mins, color_theme, likes, saved_count, is_liked, is_saved, leitner_box, next_review_date, dilemma_cache, avid_content, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 1, ?, ?, ?, ?)
+            tags, read_time_mins, color_theme, likes, saved_count, is_liked, is_saved, leitner_box, next_review_date, dilemma_cache, avid_content,
+            card_format, if_then_trigger, related_idea_ids, sequence_order, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 1, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
         idea_id, data["title"], data["one_liner"], data["summary"],
         data.get("detailed_explanation", ""), data.get("example", ""), visual_diagram, boundary,
         data.get("quote"), data.get("action_item"), data["author"], data["source"], source_slug,
         publisher, c_notice, data.get("topic", "General"),
         tags_json, data.get("read_time_mins", 1), data.get("color_theme", "indigo"),
-        next_review_date, dilemma_cache, avid_json, created_at
+        next_review_date, dilemma_cache, avid_json,
+        data.get("card_format", "framework"), data.get("if_then_trigger"), related_json, int(data.get("sequence_order") or 0),
+        created_at
     ))
     conn.commit()
     conn.close()
@@ -1007,6 +1020,15 @@ def row_to_idea(row) -> Idea:
         except Exception:
             avid_content = None
 
+    related_idea_ids = []
+    if row_dict.get("related_idea_ids"):
+        try:
+            parsed_rel = json.loads(row_dict["related_idea_ids"])
+            if isinstance(parsed_rel, list):
+                related_idea_ids = [str(x) for x in parsed_rel if x]
+        except Exception:
+            related_idea_ids = []
+
     return Idea(
         id=row_dict["id"],
         title=row_dict["title"],
@@ -1034,11 +1056,15 @@ def row_to_idea(row) -> Idea:
         leitner_box=row_dict.get("leitner_box") or 1,
         next_review_date=row_dict.get("next_review_date"),
         last_reviewed_date=row_dict.get("last_reviewed_date"),
-        created_at=row_dict["created_at"],
         dilemma_cache=row_dict.get("dilemma_cache"),
         avid_content=avid_content,
         illustration_url=row_dict.get("illustration_url"),
-        illustration_credit=row_dict.get("illustration_credit")
+        illustration_credit=row_dict.get("illustration_credit"),
+        card_format=row_dict.get("card_format") or "framework",
+        if_then_trigger=row_dict.get("if_then_trigger"),
+        related_idea_ids=related_idea_ids,
+        sequence_order=row_dict.get("sequence_order") or 0,
+        created_at=row_dict.get("created_at") or "",
     )
 
 # --- Leitner Spaced Repetition Engine ---
@@ -1209,7 +1235,7 @@ def get_book_ideas(source_slug: str, source_title: str = "") -> List[Idea]:
         SELECT * FROM ideas 
         WHERE source_slug = ? 
            OR (LOWER(source) = LOWER(?) AND ? != '')
-        ORDER BY created_at ASC
+        ORDER BY COALESCE(sequence_order, 0) ASC, created_at ASC
     """, (source_slug, source_title, source_title))
     rows = cursor.fetchall()
     ideas = [row_to_idea(r) for r in rows]

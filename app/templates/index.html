@@ -938,6 +938,9 @@
       <!-- Modal Body -->
       <div class="p-6 sm:p-8 overflow-y-auto space-y-5 text-sm custom-scrollbar flex-1 bg-white">
         <div>
+          <div class="flex items-center gap-2 mb-1">
+            <span id="modal-format-badge" class="px-2 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-[10px] font-extrabold uppercase tracking-wider">Framework</span>
+          </div>
           <h2 id="modal-title" class="text-2xl sm:text-3xl font-headline font-bold text-slate-900 tracking-tight">The Inversion Principle</h2>
           <p id="modal-one-liner" class="text-sm font-semibold text-blue-600 italic mt-1"></p>
         </div>
@@ -969,6 +972,13 @@
 
         <!-- SLIDE 3: BOUNDS & ACTION PROTOCOL -->
         <div id="modal-slide-3" class="hidden space-y-4">
+          <div id="modal-if-then-box" class="p-5 rounded-2xl bg-emerald-50 border border-emerald-200">
+            <h4 class="text-xs font-bold text-emerald-800 uppercase tracking-wider mb-1 flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[17px]">bolt</span>
+              <span>When to Use This (If-Then Trigger)</span>
+            </h4>
+            <p id="modal-if-then-text" class="text-slate-900 text-sm font-semibold leading-relaxed"></p>
+          </div>
           <div class="p-5 rounded-2xl bg-rose-50 border border-rose-200">
             <h4 class="text-xs font-bold text-rose-800 uppercase tracking-wider mb-1 flex items-center gap-1.5">
               <span class="material-symbols-outlined text-[17px]">dangerous</span>
@@ -982,6 +992,13 @@
               <span>Try It Today (Action Step)</span>
             </h4>
             <div id="modal-action-item" class="text-slate-800 font-normal leading-relaxed"></div>
+          </div>
+          <div id="modal-related-box" class="hidden p-4 rounded-2xl bg-slate-50 border border-slate-200">
+            <h4 class="text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[15px] text-indigo-600">hub</span>
+              <span>Pairs Well With (Model Combos)</span>
+            </h4>
+            <div id="modal-related-chips" class="flex flex-wrap gap-2"></div>
           </div>
         </div>
 
@@ -1538,16 +1555,37 @@
 
       <!-- Body -->
       <div class="p-6 space-y-4">
-        <!-- STEP 1: Reading Style -->
+        <!-- STEP 1: User Group, Sublevel & Reading Style -->
         <div id="onb-step-1" class="space-y-3">
-          <h4 class="text-base font-headline font-bold text-slate-900">How do you prefer to read?</h4>
-          <p class="text-xs text-slate-500">You can switch styles anytime from the top bar.</p>
+          <h4 class="text-base font-headline font-bold text-slate-900">Choose your track &amp; reading style</h4>
+          <p class="text-xs text-slate-500">Select your group and sublevel so Microstash tailors your feed.</p>
+
+          <div class="grid grid-cols-3 gap-2 pt-1">
+            <button type="button" onclick="selectOnboardingGroup('free', 'Casual', this)" class="onb-group-btn p-2.5 rounded-xl border-2 border-blue-600 bg-blue-50/70 text-left transition cursor-pointer">
+              <div class="font-headline font-bold text-xs text-slate-900">Free</div>
+              <div class="text-[10px] text-slate-500 mt-0.5">Casual / Avid</div>
+            </button>
+            <button type="button" onclick="selectOnboardingGroup('paid', 'Operator', this)" class="onb-group-btn p-2.5 rounded-xl border border-slate-200 bg-white text-left transition cursor-pointer">
+              <div class="font-headline font-bold text-xs text-slate-900">Paid (Pro)</div>
+              <div class="text-[10px] text-slate-500 mt-0.5">Operator / Exec</div>
+            </button>
+            <button type="button" onclick="selectOnboardingGroup('founder', 'Early-Stage', this)" class="onb-group-btn p-2.5 rounded-xl border border-slate-200 bg-white text-left transition cursor-pointer">
+              <div class="font-headline font-bold text-xs text-slate-900">Founder</div>
+              <div class="text-[10px] text-slate-500 mt-0.5">Seed / Scale</div>
+            </button>
+          </div>
+
+          <div id="onb-sublevel-chips" class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="selectOnboardingSublevel('Casual', this)" class="onb-sub-btn px-3 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold cursor-pointer">Casual</button>
+            <button type="button" onclick="selectOnboardingSublevel('Avid', this)" class="onb-sub-btn px-3 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-semibold cursor-pointer">Avid</button>
+          </div>
+
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-            <button type="button" onclick="selectOnboardingLevel('casual')" id="onb-level-casual" class="p-4 rounded-2xl border-2 border-blue-600 bg-blue-50/70 text-left transition cursor-pointer">
+            <button type="button" onclick="selectOnboardingLevel('casual')" id="onb-level-casual" class="p-3.5 rounded-2xl border-2 border-blue-600 bg-blue-50/70 text-left transition cursor-pointer">
               <div class="font-headline font-bold text-sm text-slate-900">Casual Reader</div>
               <p class="text-[11px] text-slate-600 mt-1 leading-relaxed">Clear, everyday English with zero jargon. Fast and punchy.</p>
             </button>
-            <button type="button" onclick="selectOnboardingLevel('avid')" id="onb-level-avid" class="p-4 rounded-2xl border border-slate-200 bg-white hover:border-slate-300 text-left transition cursor-pointer">
+            <button type="button" onclick="selectOnboardingLevel('avid')" id="onb-level-avid" class="p-3.5 rounded-2xl border border-slate-200 bg-white hover:border-slate-300 text-left transition cursor-pointer">
               <div class="font-headline font-bold text-sm text-slate-900">Avid Reader</div>
               <p class="text-[11px] text-slate-600 mt-1 leading-relaxed">Deep, rigorous analysis with full conceptual nuance.</p>
             </button>

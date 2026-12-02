@@ -26,12 +26,19 @@ async def get_audio_narration(
         upgrade_message="You've reached your 3 free Neural Audio plays today. Upgrade to Microstash Pro for unlimited listening.",
     )
 
-    # Construct spoken narrative: Headline, punchy hook, summary, action step
-    text_to_speak = f"{idea.title}. {idea.one_liner}. {idea.summary} "
-    if idea.action_item:
-        text_to_speak += f"Practical action step: {idea.action_item}. "
+    # Construct conversational 45-second spoken briefing
+    parts = [
+        f"Mental Model Briefing: {idea.title}.",
+        f"{idea.one_liner}",
+        f"Here is the shift: {idea.summary}",
+    ]
+    if getattr(idea, "if_then_trigger", None):
+        parts.append(f"When to use it: {idea.if_then_trigger.replace('->', 'then')}.")
+    elif idea.action_item:
+        parts.append(f"Try this today: {idea.action_item}.")
     if idea.author:
-        text_to_speak += f"By {idea.author}."
+        parts.append(f"From {idea.author}.")
+    text_to_speak = " ".join(p.strip() for p in parts if p and p.strip())
 
     try:
         audio_file = await generate_audio_for_idea(idea_id, text_to_speak)

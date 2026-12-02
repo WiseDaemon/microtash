@@ -3062,10 +3062,20 @@ async function openBookDetailModal(bookSlug) {
       if (!book.ideas || !book.ideas.length) {
         cardsList.innerHTML = `<p class="text-xs text-on-surface-variant text-center py-6">No cards found for this book.</p>`;
       } else {
-        cardsList.innerHTML = book.ideas.map((card, idx) => `
+        const total = book.ideas.length;
+        const journeyHeader = `
+          <div class="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200 flex items-center justify-between gap-3">
+            <div>
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-blue-700">Sequenced Book Journey</span>
+              <p class="text-xs text-slate-700 font-medium">${total} bite-sized lessons ordered from hook to playbook</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full bg-white border border-blue-200 text-[11px] font-bold text-blue-700">${total} Steps</span>
+          </div>
+        `;
+        const cardsHtml = book.ideas.map((card, idx) => `
           <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-2xs space-y-2">
             <div class="flex items-center justify-between">
-              <span class="text-[10px] font-bold uppercase text-blue-700 tracking-wider">Model #${idx + 1}</span>
+              <span class="text-[10px] font-bold uppercase text-blue-700 tracking-wider">Lesson ${idx + 1} of ${total}</span>
               <button onclick="openStressTestModal('${card.id}')" class="flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold hover:bg-amber-100 transition">
                 <span class="material-symbols-outlined text-[13px]">bolt</span>
                 <span>Stress-Test</span>
@@ -3074,6 +3084,7 @@ async function openBookDetailModal(bookSlug) {
             <h4 class="text-base font-headline font-bold text-slate-900">${card.title}</h4>
             <p class="text-xs text-blue-600 italic font-semibold">"${card.one_liner}"</p>
             <p class="text-xs text-slate-700 leading-relaxed">${card.summary}</p>
+            ${card.if_then_trigger ? `<div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-900">⚡ ${card.if_then_trigger}</div>` : ''}
             <div class="pt-1 flex items-center justify-between text-[11px] text-slate-500 border-t border-slate-100 mt-2">
               <span>${card.read_time_mins || 1} min read</span>
               <button onclick="jumpToSwipeCard('${card.id}'); closeBookDetailModal();" class="text-blue-600 hover:underline font-bold">
@@ -3082,6 +3093,15 @@ async function openBookDetailModal(bookSlug) {
             </div>
           </div>
         `).join('');
+        const cheatSheet = `
+          <div class="p-4 rounded-2xl bg-slate-900 text-white space-y-2">
+            <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-400">1-Screen Book Cheat Sheet</div>
+            <ul class="space-y-1.5 text-xs text-slate-200">
+              ${book.ideas.map((c, i) => `<li><strong class="text-white">${i + 1}. ${c.title}:</strong> ${c.one_liner}</li>`).join('')}
+            </ul>
+          </div>
+        `;
+        cardsList.innerHTML = journeyHeader + cardsHtml + cheatSheet;
       }
     }
 
@@ -3302,6 +3322,43 @@ async function openDeepDiveModal(ideaId = null) {
 
   const modalBoundaryText = getIdeaText(idea, 'boundary');
   const modalActionText = getIdeaText(idea, 'action_item');
+
+  // Card Format Badge, If-Then Trigger & Knowledge Graph Model Combos
+  const formatBadgeEl = document.getElementById("modal-format-badge");
+  if (formatBadgeEl) {
+    const fmtMap = {
+      contrast: "Trap vs. Shift",
+      playbook: "Step-by-Step Playbook",
+      story: "Case Story",
+      framework: "Mental Model"
+    };
+    formatBadgeEl.textContent = fmtMap[idea.card_format] || "Mental Model";
+  }
+
+  const ifThenEl = document.getElementById("modal-if-then-text");
+  if (ifThenEl) {
+    ifThenEl.textContent = idea.if_then_trigger || `When facing a ${idea.topic || 'key'} decision -> ${modalActionText || 'Apply this model today.'}`;
+  }
+
+  const relBox = document.getElementById("modal-related-box");
+  const relChips = document.getElementById("modal-related-chips");
+  if (relBox && relChips) {
+    const relIds = Array.isArray(idea.related_idea_ids) ? idea.related_idea_ids : [];
+    const relIdeas = relIds
+      .map(rid => (window.state.ideas || []).find(x => x.id === rid))
+      .filter(Boolean);
+    if (relIdeas.length > 0) {
+      relChips.innerHTML = relIdeas.map(r => `
+        <button type="button" onclick="openDeepDiveModal('${r.id}')" class="px-3 py-1.5 rounded-xl bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-300 text-xs font-bold text-slate-800 transition cursor-pointer flex items-center gap-1">
+          <span>${r.title}</span>
+          <span class="text-blue-600">→</span>
+        </button>
+      `).join('');
+      relBox.classList.remove("hidden");
+    } else {
+      relBox.classList.add("hidden");
+    }
+  }
 
   // Slide 3: Action & Bounds
   const boundaryEl = document.getElementById("modal-boundary-text");
