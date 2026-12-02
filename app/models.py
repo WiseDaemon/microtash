@@ -129,6 +129,10 @@ class UserResponse(BaseModel):
     full_name: Optional[str] = ""
     created_at: str
     is_active: bool = True
+    plan: str = "free"
+    subscription_status: str = "inactive"
+    billing_cycle: str = "monthly"
+    plan_expires_at: Optional[str] = None
 
 class TokenResponse(BaseModel):
     access_token: str
@@ -139,6 +143,23 @@ class TokenResponse(BaseModel):
 class UserProfileResponse(BaseModel):
     user: UserResponse
     progress: UserProgress
+
+class CheckoutRequest(BaseModel):
+    billing_cycle: str = Field("monthly", description="'monthly' or 'yearly'")
+
+class PlanQuotaItem(BaseModel):
+    used: int = 0
+    limit: Optional[int] = None  # None means unlimited
+    period: str = "day"
+
+class EntitlementsResponse(BaseModel):
+    plan: str = "free"
+    is_pro: bool = False
+    subscription_status: str = "inactive"
+    billing_cycle: str = "monthly"
+    plan_expires_at: Optional[str] = None
+    billing_provider: str = "mock"
+    quotas: Dict[str, PlanQuotaItem] = Field(default_factory=dict)
 
 
 # =========================================================================

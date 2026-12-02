@@ -233,6 +233,7 @@ def init_db(db_path: Optional[Union[str, Path]] = None):
     """)
 
     # 7. Users table
+    # 7. Users table
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS users (
         id TEXT PRIMARY KEY,
@@ -243,7 +244,37 @@ def init_db(db_path: Optional[Union[str, Path]] = None):
         full_name TEXT DEFAULT '',
         created_at TEXT NOT NULL,
         is_active INTEGER DEFAULT 1,
-        is_verified INTEGER DEFAULT 1
+        is_verified INTEGER DEFAULT 1,
+        plan TEXT DEFAULT 'free',
+        subscription_status TEXT DEFAULT 'inactive',
+        billing_cycle TEXT DEFAULT 'monthly',
+        provider_customer_id TEXT,
+        provider_subscription_id TEXT,
+        plan_expires_at TEXT
+    );
+    """)
+
+    for col, col_type in [
+        ("plan", "TEXT DEFAULT 'free'"),
+        ("subscription_status", "TEXT DEFAULT 'inactive'"),
+        ("billing_cycle", "TEXT DEFAULT 'monthly'"),
+        ("provider_customer_id", "TEXT"),
+        ("provider_subscription_id", "TEXT"),
+        ("plan_expires_at", "TEXT")
+    ]:
+        try:
+            cursor.execute(f"ALTER TABLE users ADD COLUMN {col} {col_type};")
+        except Exception:
+            pass
+
+    # 7b. Usage Counters table (tracks daily/monthly free-tier quotas per user or guest IP)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS usage_counters (
+        subject_id TEXT NOT NULL,
+        feature_key TEXT NOT NULL,
+        period_key TEXT NOT NULL,
+        count INTEGER DEFAULT 0,
+        PRIMARY KEY (subject_id, feature_key, period_key)
     );
     """)
 
@@ -1371,7 +1402,11 @@ def create_user(email: str, username: str, password: str, full_name: str = "") -
         "username": clean_username,
         "full_name": full_name.strip(),
         "created_at": now_iso,
-        "is_active": True
+        "is_active": True,
+        "plan": "free",
+        "subscription_status": "inactive",
+        "billing_cycle": "monthly",
+        "plan_expires_at": None
     }
 
 def get_user_by_email_or_username(identifier: str) -> Optional[Dict[str, Any]]:
@@ -1426,7 +1461,11 @@ def validate_session_token(token: str) -> Optional[Dict[str, Any]]:
     now_iso = datetime.utcnow().isoformat()
     token_hash = _hash_session_token(token)
     cursor.execute("""
-        SELECT s.token, s.session_id, s.expires_at, u.id, u.email, u.username, u.full_name, u.created_at, u.is_active
+        SELECT s.token, s.session_id, s.expires_at, u.id, u.email, u.username, u.full_name, u.created_at, u.is_active,
+               COALESCE(u.plan, 'free') AS plan,
+               COALESCE(u.subscription_status, 'inactive') AS subscription_status,
+               COALESCE(u.billing_cycle, 'monthly') AS billing_cycle,
+               u.plan_expires_at
         FROM user_sessions s
         JOIN users u ON s.user_id = u.id
         WHERE (s.token = ? OR s.token = ?) AND s.expires_at > ? AND u.is_active = 1
@@ -1817,4 +1856,175 @@ def get_substack_publications() -> List[Dict[str, Any]]:
             "avatar": "edit_note"
         })
     return pubs
+
+
+# =========================================================================
+# FREEMIUM ENTITLEMENTS, QUOTAS & SUBSCRIPTIONS
+# =========================================================================
+
+FREE_TIER_LIMITS: Dict[str, Dict[str, Any]] = {
+    "ai_scans": {"limit": 3, "period": "month"},
+    "stress_tests": {"limit": 3, "period": "day"},
+    "audio_plays": {"limit": 3, "period": "day"},
+    "custom_stashes": {"limit": 3, "period": "total"},
+    "markdown_vault_export": {"limit": 0, "period": "total"},
+}
+
+
+def _period_key(period: str) -> str:
+    now = datetime.utcnow()
+    if period == "month":
+        return now.strftime("%Y-%m")
+    if period == "total":
+        return "total"
+    return now.strftime("%Y-%m-%d")
+
+
+def is_user_pro(user: Optional[Dict[str, Any]]) -> bool:
+    if not user:
+        return False
+    plan = (user.get("plan") or "free").lower()
+    status_val = (user.get("subscription_status") or "inactive").lower()
+    if plan != "pro" or status_val not in ("active", "trialing"):
+        return False
+    expires_at = user.get("plan_expires_at")
+    if expires_at:
+        try:
+            if datetime.fromisoformat(expires_at.replace("Z", "")) < datetime.utcnow():
+                return False
+        except Exception:
+            pass
+    return True
+
+
+def count_user_stashes(user_id: str) -> int:
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT COUNT(*) FROM stashes WHERE owner_user_id = ?", (user_id,))
+    cnt = cursor.fetchone()[0]
+    conn.close()
+    return int(cnt)
+
+
+def get_usage_count(subject_id: str, feature_key: str, period: str = "day") -> int:
+    if feature_key == "custom_stashes" and not subject_id.startswith("guest:"):
+        return count_user_stashes(subject_id)
+    pkey = _period_key(period)
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT count FROM usage_counters WHERE subject_id = ? AND feature_key = ? AND period_key = ?",
+        (subject_id, feature_key, pkey),
+    )
+    row = cursor.fetchone()
+    conn.close()
+    return int(row[0]) if row else 0
+
+
+def check_and_increment_quota(
+    subject_id: str,
+    feature_key: str,
+    free_limit: int,
+    period: str = "day",
+    is_pro: bool = False,
+    increment: bool = True,
+) -> Dict[str, Any]:
+    if is_pro:
+        return {"allowed": True, "used": 0, "limit": None, "is_pro": True}
+
+    pkey = _period_key(period)
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT count FROM usage_counters WHERE subject_id = ? AND feature_key = ? AND period_key = ?",
+        (subject_id, feature_key, pkey),
+    )
+    row = cursor.fetchone()
+    current = int(row[0]) if row else 0
+
+    if current >= free_limit:
+        conn.close()
+        return {"allowed": False, "used": current, "limit": free_limit, "is_pro": False}
+
+    new_val = current + (1 if increment else 0)
+    if increment:
+        cursor.execute(
+            """
+            INSERT INTO usage_counters (subject_id, feature_key, period_key, count)
+            VALUES (?, ?, ?, 1)
+            ON CONFLICT(subject_id, feature_key, period_key)
+            DO UPDATE SET count = count + 1
+            """,
+            (subject_id, feature_key, pkey),
+        )
+        conn.commit()
+    conn.close()
+    return {"allowed": True, "used": new_val, "limit": free_limit, "is_pro": False}
+
+
+def get_user_entitlements(user: Optional[Dict[str, Any]], subject_id: str) -> Dict[str, Any]:
+    pro = is_user_pro(user)
+    quotas: Dict[str, Dict[str, Any]] = {}
+    for key, cfg in FREE_TIER_LIMITS.items():
+        used = get_usage_count(subject_id, key, cfg["period"])
+        quotas[key] = {
+            "used": used,
+            "limit": None if pro else cfg["limit"],
+            "period": cfg["period"],
+        }
+    return {
+        "plan": "pro" if pro else "free",
+        "is_pro": pro,
+        "subscription_status": (user.get("subscription_status") if user else "inactive") or "inactive",
+        "billing_cycle": (user.get("billing_cycle") if user else "monthly") or "monthly",
+        "plan_expires_at": user.get("plan_expires_at") if user else None,
+        "quotas": quotas,
+    }
+
+
+def update_user_subscription(
+    user_id: str,
+    plan: str,
+    subscription_status: str,
+    billing_cycle: str = "monthly",
+    provider_customer_id: Optional[str] = None,
+    provider_subscription_id: Optional[str] = None,
+    plan_expires_at: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        UPDATE users
+        SET plan = ?,
+            subscription_status = ?,
+            billing_cycle = ?,
+            provider_customer_id = COALESCE(?, provider_customer_id),
+            provider_subscription_id = COALESCE(?, provider_subscription_id),
+            plan_expires_at = ?
+        WHERE id = ?
+        """,
+        (
+            plan,
+            subscription_status,
+            billing_cycle,
+            provider_customer_id,
+            provider_subscription_id,
+            plan_expires_at,
+            user_id,
+        ),
+    )
+    conn.commit()
+    conn.close()
+    return get_user_by_id(user_id)
+
+
+def get_user_by_provider_customer_id(customer_id: str) -> Optional[Dict[str, Any]]:
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM users WHERE provider_customer_id = ? LIMIT 1", (customer_id,))
+    row = cursor.fetchone()
+    conn.close()
+    return dict(row) if row else None
+
 

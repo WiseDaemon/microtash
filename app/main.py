@@ -7,7 +7,7 @@ from pathlib import Path
 from app.config import settings
 from app import database
 from app.database import init_db
-from app.routes import ideas, stashes, ai, stats, audio, compliance, books, auth, substack
+from app.routes import ideas, stashes, ai, stats, audio, compliance, books, auth, substack, billing
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -56,6 +56,7 @@ app.include_router(audio.router)
 app.include_router(compliance.router)
 app.include_router(auth.router)
 app.include_router(substack.router)
+app.include_router(billing.router)
 
 @app.on_event("startup")
 def on_startup():

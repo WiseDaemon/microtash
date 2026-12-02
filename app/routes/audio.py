@@ -1,15 +1,30 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends, Request
 from fastapi.responses import FileResponse
+from typing import Optional, Dict, Any
 from app import database
+from app.auth import get_optional_user, enforce_quota
 from app.tts_service import generate_audio_for_idea, get_fallback_audio
 
 router = APIRouter(prefix="/api/audio", tags=["Audio"])
 
 @router.get("/{idea_id}")
-async def get_audio_narration(idea_id: str):
+async def get_audio_narration(
+    idea_id: str,
+    request: Request,
+    user: Optional[Dict[str, Any]] = Depends(get_optional_user),
+):
     idea = database.get_idea_by_id(idea_id)
     if not idea:
         raise HTTPException(status_code=404, detail="Idea not found")
+
+    enforce_quota(
+        request,
+        user,
+        feature_key="audio_plays",
+        free_limit=3,
+        period="day",
+        upgrade_message="You've reached your 3 free Neural Audio plays today. Upgrade to Microstash Pro for unlimited listening.",
+    )
 
     # Construct spoken narrative: Headline, punchy hook, summary, action step
     text_to_speak = f"{idea.title}. {idea.one_liner}. {idea.summary} "

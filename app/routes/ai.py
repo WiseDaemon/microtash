@@ -1,10 +1,11 @@
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Request
 from typing import List, Dict, Any, Optional
 from pydantic import BaseModel, Field
 from app.models import ExtractionRequest, Idea
 from app.ai_service import extract_ideas_from_content
 from app.web_fetcher import auto_fetch_web_info
 from app.rate_limit import ai_rate_limiter
+from app.auth import get_optional_user, enforce_quota
 from app import database
 
 router = APIRouter(prefix="/api/ai", tags=["AI Extractor"])
@@ -46,7 +47,11 @@ def auto_fetch_info(payload: AutoFetchRequest):
 
 @router.post("/auto-fetch-and-generate", dependencies=[Depends(ai_rate_limiter)])
 @router.post("/autofetch-extract", dependencies=[Depends(ai_rate_limiter)])
-def auto_fetch_and_generate(payload: AutoFetchAndGenerateRequest):
+def auto_fetch_and_generate(
+    payload: AutoFetchAndGenerateRequest,
+    request: Request,
+    user: Optional[Dict[str, Any]] = Depends(get_optional_user),
+):
     """
     Universal Global Cache + 1-Click Auto-Generation:
     1. Checks the Global Microstash Library FIRST:
@@ -87,7 +92,15 @@ def auto_fetch_and_generate(payload: AutoFetchAndGenerateRequest):
                 "message": f"Retrieved from Global Microstash Knowledge Base — 0s scan time! Available to all users without re-scanning."
             }
 
-    # Step 2: Not yet in Global Library - Auto-fetch from web and synthesize via AI
+    # Step 2: Not yet in Global Library - Enforce monthly AI scan quota before live AI synthesis
+    enforce_quota(
+        request,
+        user,
+        feature_key="ai_scans",
+        free_limit=3,
+        period="month",
+        upgrade_message="You've used all 3 free AI Book Scans this month. Upgrade to Microstash Pro for unlimited AI scans.",
+    )
     try:
         web_info = auto_fetch_web_info(payload.query)
         description_text = web_info.get("description", "")
@@ -132,13 +145,26 @@ def auto_fetch_and_generate(payload: AutoFetchAndGenerateRequest):
         raise HTTPException(status_code=500, detail=f"Auto-fetch and generation failed: {str(e)}")
 
 @router.post("/extract", dependencies=[Depends(ai_rate_limiter)])
-def extract_microlearning(request: ExtractionRequest):
+def extract_microlearning(
+    payload: ExtractionRequest,
+    request: Request,
+    user: Optional[Dict[str, Any]] = Depends(get_optional_user),
+):
     """
     Deconstructs text, article URL, or book excerpt into atomic Deepstash idea cards.
     Powered by NVIDIA NIM / Gemini APIs.
     """
-    if not request.input_text.strip():
+    if not payload.input_text.strip():
         raise HTTPException(status_code=400, detail="Input text cannot be empty")
+    enforce_quota(
+        request,
+        user,
+        feature_key="ai_scans",
+        free_limit=3,
+        period="month",
+        upgrade_message="You've used all 3 free AI Scans this month. Upgrade to Microstash Pro for unlimited AI scans.",
+    )
+    request = payload
 
     try:
         ideas = extract_ideas_from_content(
@@ -201,7 +227,11 @@ def save_as_book_stash(payload: SaveAsBookStashRequest):
     }
 
 @router.get("/stress-test/{idea_id}")
-def get_socratic_stress_test(idea_id: str):
+def get_socratic_stress_test(
+    idea_id: str,
+    request: Request,
+    user: Optional[Dict[str, Any]] = Depends(get_optional_user),
+):
     """
     Returns a realistic high-stakes scenario dilemma that tests the user's ability
     to correctly apply this specific mental model in real life.
@@ -211,6 +241,15 @@ def get_socratic_stress_test(idea_id: str):
     idea = database.get_idea_by_id(idea_id)
     if not idea:
         raise HTTPException(status_code=404, detail="Idea card not found")
+
+    enforce_quota(
+        request,
+        user,
+        feature_key="stress_tests",
+        free_limit=3,
+        period="day",
+        upgrade_message="You've completed your 3 free Socratic Stress-Tests today. Upgrade to Microstash Pro for unlimited practice.",
+    )
 
     # 1. Check pre-cached dilemma bank for instant response
     if getattr(idea, "dilemma_cache", None):

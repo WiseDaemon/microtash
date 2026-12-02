@@ -122,6 +122,7 @@ function updateAuthUI() {
     if (tabsView) tabsView.classList.remove('hidden');
     if (profileView) profileView.classList.add('hidden');
   }
+  if (typeof refreshEntitlements === 'function') refreshEntitlements();
 }
 
 // 4. Modal Open/Close & Tab Switching

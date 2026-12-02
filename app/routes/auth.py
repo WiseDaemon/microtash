@@ -26,6 +26,21 @@ class ChangePasswordRequest(BaseModel):
     new_password: str = Field(..., min_length=6)
 
 
+def _serialize_user(user: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "id": user["id"],
+        "email": user["email"],
+        "username": user["username"],
+        "full_name": user.get("full_name", ""),
+        "created_at": user["created_at"],
+        "is_active": bool(user.get("is_active", 1)),
+        "plan": user.get("plan") or "free",
+        "subscription_status": user.get("subscription_status") or "inactive",
+        "billing_cycle": user.get("billing_cycle") or "monthly",
+        "plan_expires_at": user.get("plan_expires_at"),
+    }
+
+
 def _extract_client_meta(request: Request) -> tuple[str, str]:
     ua = request.headers.get("User-Agent", "Web Browser").strip()
     forwarded = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
@@ -114,14 +129,7 @@ def login_user(payload: UserLoginRequest, request: Request, response: Response):
 
     _set_session_cookie(response, token, expires_at)
 
-    clean_user = {
-        "id": user["id"],
-        "email": user["email"],
-        "username": user["username"],
-        "full_name": user.get("full_name", ""),
-        "created_at": user["created_at"],
-        "is_active": bool(user["is_active"])
-    }
+    clean_user = _serialize_user(user)
 
     return TokenResponse(
         access_token=token,
@@ -135,14 +143,7 @@ def get_current_user_profile(user: Dict[str, Any] = Depends(get_current_user)):
     """
     Returns current authenticated user profile, active streak, and progress metrics.
     """
-    clean_user = {
-        "id": user["id"],
-        "email": user["email"],
-        "username": user["username"],
-        "full_name": user.get("full_name", ""),
-        "created_at": user["created_at"],
-        "is_active": bool(user["is_active"])
-    }
+    clean_user = _serialize_user(user)
     progress = database.get_user_progress()
     return UserProfileResponse(
         user=UserResponse(**clean_user),
@@ -176,14 +177,7 @@ def refresh_session_token(request: Request, response: Response, user: Dict[str, 
 
     _set_session_cookie(response, token, expires_at)
 
-    clean_user = {
-        "id": user["id"],
-        "email": user["email"],
-        "username": user["username"],
-        "full_name": user.get("full_name", ""),
-        "created_at": user["created_at"],
-        "is_active": bool(user["is_active"])
-    }
+    clean_user = _serialize_user(user)
 
     return TokenResponse(
         access_token=token,

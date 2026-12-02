@@ -1,6 +1,7 @@
-from fastapi import APIRouter, HTTPException, Query
-from typing import List, Optional
+from fastapi import APIRouter, HTTPException, Query, Request, Depends
+from typing import List, Optional, Dict, Any
 from app.models import Idea, IdeaCreate, LeitnerReviewRequest
+from app.auth import get_optional_user, enforce_quota
 from app import database
 
 router = APIRouter(prefix="/api/ideas", tags=["Ideas"])
@@ -138,10 +139,22 @@ type: "mental-model"
 
 
 @router.get("/export/markdown-vault")
-def export_all_markdown_vault():
+def export_all_markdown_vault(
+    request: Request,
+    user: Optional[Dict[str, Any]] = Depends(get_optional_user),
+):
     """
-    Exports all mental models as a concatenated Obsidian vault Markdown file.
+    Exports all mental models as a concatenated Obsidian vault Markdown file (Pro feature).
     """
+    enforce_quota(
+        request,
+        user,
+        feature_key="markdown_vault_export",
+        free_limit=0,
+        period="total",
+        increment=False,
+        upgrade_message="Full Markdown / Obsidian Vault export is a Microstash Pro feature.",
+    )
     ideas = database.get_ideas()
     vault_md = "# Microstash — Personal Mental Model Vault\n\n"
     vault_md += f"Exported: {len(ideas)} high-leverage frameworks and decision models.\n\n---\n\n"

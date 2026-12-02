@@ -47,6 +47,18 @@ def _require_stash_owner(stash_id: str, user_id: str) -> Dict[str, Any]:
 
 @router.post("", response_model=Stash)
 def create_stash(payload: StashCreate, user: Dict[str, Any] = Depends(get_current_user)):
+    if not database.is_user_pro(user) and database.count_user_stashes(user["id"]) >= 3:
+        raise HTTPException(
+            status_code=402,
+            detail={
+                "message": "Free accounts can create up to 3 custom stashes. Upgrade to Microstash Pro for unlimited stashes.",
+                "upgrade_required": True,
+                "feature": "custom_stashes",
+                "used": 3,
+                "limit": 3,
+                "period": "total",
+            },
+        )
     return database.create_stash(
         title=payload.title,
         description=payload.description,

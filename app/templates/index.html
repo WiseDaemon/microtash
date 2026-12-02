@@ -193,6 +193,12 @@
             <span>Blindspot</span>
           </button>
 
+          <!-- Freemium Upgrade / Pro Pill -->
+          <button onclick="openPricingModal()" id="btn-header-upgrade" class="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-[11px] font-bold shadow-sm transition cursor-pointer">
+            <span class="material-symbols-outlined text-[14px]">bolt</span>
+            <span>Upgrade</span>
+          </button>
+
           <!-- User Auth / Profile Pill -->
           <div id="auth-header-btn-container">
             <button onclick="openAuthModal()" id="btn-header-login" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition shadow-sm">
@@ -1469,6 +1475,18 @@
           <span>Personalize Feed & Goals</span>
         </button>
 
+        <!-- Subscription & Quotas -->
+        <div id="profile-plan-card" class="p-3 rounded-xl bg-amber-50/60 border border-amber-200/80 text-left space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] uppercase font-bold tracking-wider text-slate-600">Membership</span>
+            <span id="profile-plan-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-200 text-slate-700">Free Plan</span>
+          </div>
+          <div id="profile-plan-quotas" class="space-y-1"></div>
+          <button type="button" id="profile-plan-action-btn" onclick="closeAuthModal(); openPricingModal();" class="w-full py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold transition cursor-pointer">
+            Start 7-Day Free Pro Trial
+          </button>
+        </div>
+
         <!-- Active Sessions & Security -->
         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-left space-y-2">
           <div class="flex items-center justify-between">
@@ -1869,9 +1887,82 @@
 
   <!-- Core JavaScript Controllers -->
   <script src="/static/js/auth.js?v=3.1"></script>
+<script src="/static/js/billing.js?v=1.0"></script>
   <script src="/static/js/social.js?v=2.0"></script>
   <script src="/static/js/substack.js?v=2.0"></script>
   <script src="/static/js/app.js?v=14.0"></script>
+  <!-- ========================================================================= -->
+  <!-- FREEMIUM PRICING & PRO UPGRADE MODAL -->
+  <!-- ========================================================================= -->
+  <div id="pricing-modal" class="fixed inset-0 z-[105] hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="bg-white border border-slate-200 rounded-3xl max-w-2xl w-full p-6 sm:p-7 relative shadow-2xl space-y-5 my-auto">
+      <button type="button" onclick="closePricingModal()" class="absolute top-4 right-4 p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 transition cursor-pointer">
+        <span class="material-symbols-outlined text-[18px]">close</span>
+      </button>
+
+      <div class="text-center space-y-1.5">
+        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold uppercase tracking-wider">
+          <span class="material-symbols-outlined text-[13px]">workspace_premium</span>
+          7-Day Free Pro Trial
+        </span>
+        <h2 class="text-xl sm:text-2xl font-headline font-bold text-slate-900">Unlock the Full Mental Model Gym</h2>
+        <p class="text-xs text-slate-500 max-w-md mx-auto">Keep the daily feed free forever, or go Pro for unlimited AI book scans, Socratic stress-tests, audio, and Obsidian export.</p>
+      </div>
+
+      <div id="pricing-context-banner" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold text-center"></div>
+
+      <!-- Billing Cycle Toggle -->
+      <div class="flex justify-center">
+        <div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200 gap-1">
+          <button type="button" id="billing-cycle-monthly" onclick="toggleBillingCycle('monthly')" class="px-3.5 py-1.5 rounded-lg text-slate-600 text-xs font-semibold cursor-pointer">Monthly</button>
+          <button type="button" id="billing-cycle-yearly" onclick="toggleBillingCycle('yearly')" class="px-3.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold cursor-pointer">Yearly (Save 27%)</button>
+        </div>
+      </div>
+
+      <!-- Plan Comparison Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <!-- Free Tier -->
+        <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col justify-between space-y-4">
+          <div>
+            <div class="flex items-center justify-between">
+              <h3 class="font-headline font-bold text-sm text-slate-900">Thinker (Free)</h3>
+              <span class="text-lg font-extrabold text-slate-900">$0</span>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-0.5">Great for building a daily habit</p>
+            <ul class="mt-4 space-y-2 text-xs text-slate-700">
+              <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[15px] text-emerald-600">check_circle</span>Unlimited feed &amp; 3-tab cards</li>
+              <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[15px] text-emerald-600">check_circle</span>Cached Global Book Library</li>
+              <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[15px] text-slate-400">timelapse</span>3 AI Book Scans / month</li>
+              <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[15px] text-slate-400">timelapse</span>3 Socratic Stress-Tests / day</li>
+              <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[15px] text-slate-400">timelapse</span>3 Neural Audio plays / day</li>
+              <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[15px] text-slate-400">timelapse</span>Up to 3 Custom Stashes</li>
+            </ul>
+          </div>
+          <button type="button" onclick="closePricingModal()" class="w-full py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-100 transition cursor-pointer">Continue on Free</button>
+        </div>
+
+        <!-- Pro Tier -->
+        <div class="p-5 rounded-2xl bg-gradient-to-b from-amber-50/70 to-white border-2 border-amber-400 flex flex-col justify-between space-y-4 shadow-sm">
+          <div>
+            <div class="flex items-center justify-between">
+              <h3 class="font-headline font-bold text-sm text-slate-900">Gym Pro</h3>
+              <span id="pricing-pro-price" class="text-xl font-extrabold text-slate-900">$6.58<span class="text-xs font-medium text-slate-500">/mo</span></span>
+            </div>
+            <p id="pricing-pro-subtext" class="text-[11px] text-amber-800 font-medium mt-0.5">Billed $79/year after 7-day free trial (Save 27%)</p>
+            <ul class="mt-4 space-y-2 text-xs text-slate-800 font-medium">
+              <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[15px] text-amber-600">bolt</span>Unlimited AI Book &amp; Concept Scans</li>
+              <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[15px] text-amber-600">bolt</span>Unlimited Socratic Stress-Tests</li>
+              <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[15px] text-amber-600">bolt</span>Unlimited Neural Audio Narrations</li>
+              <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[15px] text-amber-600">bolt</span>Unlimited Custom Stashes &amp; Sharing</li>
+              <li class="flex items-center gap-2"><span class="material-symbols-outlined text-[15px] text-amber-600">bolt</span>Full Obsidian / Markdown Vault Export</li>
+            </ul>
+          </div>
+          <button type="button" id="btn-start-pro-checkout" onclick="startProCheckout()" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition cursor-pointer">Start 7-Day Free Trial</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="/static/js/swipe.js?v=5.0"></script>
   <script src="/static/js/audio.js?v=6.0"></script>
   <script src="/static/js/share.js?v=5.0"></script>

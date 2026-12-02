@@ -141,3 +141,52 @@ async def get_optional_user(
         return await get_current_user(request, auth)
     except HTTPException:
         return None
+
+
+def get_subject_id(request: Request, user: Optional[Dict[str, Any]]) -> str:
+    """Returns user_id for authenticated users or a deterministic guest:<ip> identifier."""
+    if user and user.get("id"):
+        return user["id"]
+    forwarded = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+    ip = forwarded or (request.client.host if request.client else "unknown")
+    return f"guest:{ip}"
+
+
+def enforce_quota(
+    request: Request,
+    user: Optional[Dict[str, Any]],
+    feature_key: str,
+    free_limit: int,
+    period: str = "day",
+    increment: bool = True,
+    upgrade_message: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Enforces Free-tier usage limits server-side.
+    Pro users bypass limits; Free/guest users get HTTP 402 Payment Required when exhausted.
+    """
+    from app import database
+    pro = database.is_user_pro(user)
+    subject_id = get_subject_id(request, user)
+    res = database.check_and_increment_quota(
+        subject_id=subject_id,
+        feature_key=feature_key,
+        free_limit=free_limit,
+        period=period,
+        is_pro=pro,
+        increment=increment,
+    )
+    if not res["allowed"]:
+        msg = upgrade_message or f"Free plan limit reached ({free_limit}/{period}). Upgrade to Microstash Pro for unlimited access."
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail={
+                "message": msg,
+                "upgrade_required": True,
+                "feature": feature_key,
+                "used": res["used"],
+                "limit": free_limit,
+                "period": period,
+            },
+        )
+    return res

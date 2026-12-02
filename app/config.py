@@ -34,10 +34,18 @@ class Settings:
         o.strip()
         for o in os.getenv(
             "ALLOWED_ORIGINS",
-            "http://localhost:8000,http://127.0.0.1:8000,https://microstash.onrender.com"
+            "http://localhost:8000,http://127.0.0.1:8000,https://microtash.onrender.com,https://microstash.onrender.com"
         ).split(",")
         if o.strip()
     ]
+
+    # Billing & Freemium Monetization (Stripe or local mock mode)
+    STRIPE_SECRET_KEY: str = os.getenv("STRIPE_SECRET_KEY", "").strip()
+    STRIPE_WEBHOOK_SECRET: str = os.getenv("STRIPE_WEBHOOK_SECRET", "").strip()
+    STRIPE_PRICE_MONTHLY: str = os.getenv("STRIPE_PRICE_MONTHLY", "").strip()
+    STRIPE_PRICE_YEARLY: str = os.getenv("STRIPE_PRICE_YEARLY", "").strip()
+    BILLING_PROVIDER: str = os.getenv("BILLING_PROVIDER", "stripe" if STRIPE_SECRET_KEY else "mock").strip().lower()
+    APP_BASE_URL: str = os.getenv("APP_BASE_URL", "http://localhost:8000").strip().rstrip("/")
     
     # API Keys
     NVIDIA_API_KEY: str = os.getenv("NVIDIA_API_KEY", "")

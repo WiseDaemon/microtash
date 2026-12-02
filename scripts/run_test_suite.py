@@ -1007,6 +1007,72 @@ def test_security_and_session_hardening():
     print("       [OK] Auth brute-force rate limiting (429) verified.")
 
 
+def test_freemium_billing_and_quotas():
+    print("[17/17] Verifying Freemium Billing, Server-Side Quotas & Pro Unlock...")
+    import uuid
+    from app.rate_limit import auth_rate_limiter
+
+    auth_rate_limiter.reset()
+    client.cookies.clear()
+
+    # 1. Public plans endpoint
+    res_plans = client.get("/api/billing/plans")
+    assert res_plans.status_code == 200
+    assert len(res_plans.json()["plans"]) == 2
+
+    # 2. Register fresh Free user
+    fu = f"free_{uuid.uuid4().hex[:6]}"
+    reg = client.post("/api/auth/register", json={"email": f"{fu}@test.app", "username": fu, "password": "Password123!"})
+    assert reg.status_code == 200
+    hdr = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+
+    ent = client.get("/api/billing/entitlements", headers=hdr)
+    assert ent.status_code == 200
+    assert ent.json()["plan"] == "free" and ent.json()["is_pro"] is False
+
+    # 3. Stress-test daily quota (3 allowed, 4th -> 402)
+    for _ in range(3):
+        r = client.get("/api/ai/stress-test/idea_inversion", headers=hdr)
+        assert r.status_code == 200
+    r4 = client.get("/api/ai/stress-test/idea_inversion", headers=hdr)
+    assert r4.status_code == 402
+    assert r4.json()["detail"]["upgrade_required"] is True
+    print("       [OK] Free-tier daily stress-test quota (3/day -> 402) enforced.")
+
+    # 4. Markdown Vault export blocked on Free (402)
+    r_exp = client.get("/api/ideas/export/markdown-vault", headers=hdr)
+    assert r_exp.status_code == 402
+
+    # 5. Custom Stashes cap (3 allowed, 4th -> 402)
+    for i in range(3):
+        rs = client.post("/api/stashes", json={"title": f"Free Stash {i}", "description": "Test"}, headers=hdr)
+        assert rs.status_code == 200
+    rs4 = client.post("/api/stashes", json={"title": "Free Stash 4", "description": "Blocked"}, headers=hdr)
+    assert rs4.status_code == 402
+    print("       [OK] Free-tier custom stash cap (3 -> 402) & Vault export paywall verified.")
+
+    # 6. Upgrade to Pro via mock checkout -> quotas unlocked
+    chk = client.post("/api/billing/checkout", json={"billing_cycle": "yearly"}, headers=hdr)
+    assert chk.status_code == 200
+    assert chk.json()["plan"] == "pro"
+
+    ent_pro = client.get("/api/billing/entitlements", headers=hdr)
+    assert ent_pro.status_code == 200
+    assert ent_pro.json()["is_pro"] is True
+    assert ent_pro.json()["quotas"]["stress_tests"]["limit"] is None
+
+    assert client.get("/api/ai/stress-test/idea_inversion", headers=hdr).status_code == 200
+    assert client.get("/api/ideas/export/markdown-vault", headers=hdr).status_code == 200
+    assert client.post("/api/stashes", json={"title": "Pro Stash 4", "description": "Unlocked"}, headers=hdr).status_code == 200
+    print("       [OK] Pro upgrade unlocked unlimited stress-tests, stashes & Markdown Vault export.")
+
+    # 7. Cancel back to Free
+    can = client.post("/api/billing/cancel", headers=hdr)
+    assert can.status_code == 200
+    assert can.json()["plan"] == "free"
+    print("       [OK] Subscription downgrade to Free verified.")
+
+
 if __name__ == "__main__":
     print("====================================================================")
     print("  [*] MICROSTASH AUTOMATED VERIFICATION & ISOLATION TEST SUITE [*]")
@@ -1051,6 +1117,7 @@ if __name__ == "__main__":
         test_milestone2_regressions()
         test_milestone3_regressions()
         test_security_and_session_hardening()
+        test_freemium_billing_and_quotas()
 
         # 4. Verify production database invariant (zero contamination)
         assert_production_db_untouched(initial_mtime, initial_users, initial_stashes)
@@ -1064,7 +1131,7 @@ if __name__ == "__main__":
         teardown_isolated_test_database(ACTIVE_TEST_DB, preserve=False)
 
         print("====================================================================")
-        print("  [SUCCESS] ALL 16/16 TEST SUITES PASSED WITH 100% ISOLATION! [SUCCESS]")
+        print("  [SUCCESS] ALL 17/17 TEST SUITES PASSED WITH 100% ISOLATION! [SUCCESS]")
         print("====================================================================")
     except Exception as e:
         print(f"\n[ERROR] TEST RUN FAILED: {e}")
