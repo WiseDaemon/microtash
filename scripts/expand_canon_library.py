@@ -756,7 +756,13 @@ def expand_canon_library(db_path=None) -> int:
     inserted = 0
 
     for raw in CANON_CARDS:
-        card = validate_and_polish_card(raw, reading_level="casual")
+        card = dict(raw)
+        cards_dir = PROJECT_DIR / "app" / "static" / "images" / "cards"
+        if (cards_dir / f"{card['id']}.jpg").exists():
+            card["illustration_url"] = f"/static/images/cards/{card['id']}.jpg"
+        elif (cards_dir / f"{card['id']}.svg").exists():
+            card["illustration_url"] = f"/static/images/cards/{card['id']}.svg"
+        card = validate_and_polish_card(card, reading_level="casual")
         src_slug = database.slugify(card["source"])
         norm_title = database.normalize_book_title(card["source"])
         c_notice = database.generate_copyright_attribution(card["source"], card["author"], "Original Publication")
