@@ -93,32 +93,43 @@ def extract_ideas_from_content(
     # Execution order based on provider preference & available keys
     # NVIDIA Nemotron is the primary AI engine
     prefer_nvidia = (provider.lower() == "nvidia") or (not settings.GEMINI_API_KEY and bool(settings.NVIDIA_API_KEY))
+    raw_cards: List[Dict[str, Any]] = []
 
     if prefer_nvidia:
         try:
-            return call_nvidia_api(system_prompt, user_prompt)
+            raw_cards = call_nvidia_api(system_prompt, user_prompt)
         except Exception as e:
             print(f"[AI Service] NVIDIA API call failed ({e}). Falling back to Gemini or rules...")
             if settings.GEMINI_API_KEY:
                 try:
-                    return call_gemini_api(system_prompt, user_prompt)
+                    raw_cards = call_gemini_api(system_prompt, user_prompt)
                 except Exception as e_gemini:
                     print(f"[AI Service] Gemini fallback also failed ({e_gemini}).")
-            return fallback_rule_based_extraction(cleaned_input, source_title, author, topic, num_ideas)
+            if not raw_cards:
+                raw_cards = fallback_rule_based_extraction(cleaned_input, source_title, author, topic, num_ideas)
     else:
         try:
             if settings.GEMINI_API_KEY:
-                return call_gemini_api(system_prompt, user_prompt)
+                raw_cards = call_gemini_api(system_prompt, user_prompt)
             else:
-                return call_nvidia_api(system_prompt, user_prompt)
+                raw_cards = call_nvidia_api(system_prompt, user_prompt)
         except Exception as e:
             print(f"[AI Service] Primary AI call failed ({e}). Falling back to NVIDIA...")
             try:
                 if settings.NVIDIA_API_KEY:
-                    return call_nvidia_api(system_prompt, user_prompt)
+                    raw_cards = call_nvidia_api(system_prompt, user_prompt)
             except Exception as e2:
                 print(f"[AI Service] Both AI providers failed: {e2}. Generating rule-based extraction.")
-            return fallback_rule_based_extraction(cleaned_input, source_title, author, topic, num_ideas)
+            if not raw_cards:
+                raw_cards = fallback_rule_based_extraction(cleaned_input, source_title, author, topic, num_ideas)
+
+    from app.editorial_gate import validate_and_polish_card
+    polished = []
+    for idx, c in enumerate(raw_cards):
+        if "sequence_order" not in c or not c.get("sequence_order"):
+            c["sequence_order"] = idx + 1
+        polished.append(validate_and_polish_card(c, reading_level=reading_level))
+    return polished
 
 def call_gemini_api(system_prompt: str, user_prompt: str) -> List[Dict[str, Any]]:
     from google import genai

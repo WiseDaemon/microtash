@@ -612,6 +612,8 @@ def get_idea_by_id(idea_id: str) -> Optional[Idea]:
     return row_to_idea(row) if row else None
 
 def create_idea(data: Dict[str, Any]) -> Idea:
+    from app.editorial_gate import validate_and_polish_card
+    data = validate_and_polish_card(data, reading_level="casual")
     conn = get_connection()
     cursor = conn.cursor()
     idea_id = data.get("id") or f"idea_{uuid.uuid4().hex[:8]}"

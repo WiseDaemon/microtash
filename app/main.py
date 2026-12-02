@@ -63,8 +63,12 @@ def on_startup():
     init_db()
     try:
         conn = database.get_connection()
+        total_ideas = conn.execute("SELECT COUNT(*) FROM ideas").fetchone()[0]
         missing = conn.execute("SELECT COUNT(*) FROM ideas WHERE if_then_trigger IS NULL OR if_then_trigger = ''").fetchone()[0]
         conn.close()
+        if total_ideas < 75:
+            from scripts.expand_canon_library import expand_canon_library
+            expand_canon_library()
         if missing > 0:
             from scripts.upgrade_seed_editorial import upgrade_database
             upgrade_database()
