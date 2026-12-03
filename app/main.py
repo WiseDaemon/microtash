@@ -73,7 +73,7 @@ def on_startup():
             from scripts.upgrade_seed_editorial import upgrade_database
             upgrade_database()
         conn2 = database.get_connection()
-        non_distinct = conn2.execute("SELECT COUNT(*) FROM ideas WHERE id LIKE 'canon_%' AND (illustration_url IS NULL OR illustration_url NOT LIKE '%/canon_%')").fetchone()[0]
+        non_distinct = conn2.execute("SELECT COUNT(*) FROM ideas WHERE id LIKE 'canon_%' AND (illustration_url IS NULL OR illustration_url NOT LIKE '%/canon_%.jpg')").fetchone()[0]
         conn2.close()
         if non_distinct > 0:
             from scripts.generate_distinct_card_art import main as sync_canon_art
