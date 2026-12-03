@@ -23,6 +23,9 @@ class Idea {
   final bool isSaved;
   final int leitnerBox;
   final String? nextReviewDate;
+  final String cardFormat;
+  final String? ifThenTrigger;
+  final List<String> relatedIdeaIds;
 
   Idea({
     required this.id,
@@ -49,6 +52,9 @@ class Idea {
     this.isSaved = false,
     this.leitnerBox = 1,
     this.nextReviewDate,
+    this.cardFormat = 'framework',
+    this.ifThenTrigger,
+    this.relatedIdeaIds = const [],
   });
 
   factory Idea.fromJson(Map<String, dynamic> json) {
@@ -78,6 +84,9 @@ class Idea {
       readTimeMins: json['read_time_mins'] ?? 1,
       colorTheme: json['color_theme'] ?? 'indigo',
       likes: json['likes'] ?? 0,
+      cardFormat: json['card_format'] ?? 'framework',
+      ifThenTrigger: json['if_then_trigger'],
+      relatedIdeaIds: (json['related_idea_ids'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [],
       savedCount: json['saved_count'] ?? 0,
       isLiked: (json['is_liked'] == 1 || json['is_liked'] == true),
       isSaved: (json['is_saved'] == 1 || json['is_saved'] == true),

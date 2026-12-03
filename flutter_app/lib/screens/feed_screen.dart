@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../models/idea.dart';
 import '../services/api_service.dart';
+import '../services/widget_sync_service.dart';
 import 'stress_test_screen.dart';
 import 'workout_screen.dart';
 
@@ -36,6 +38,9 @@ class _FeedScreenState extends State<FeedScreen> {
     setState(() => _isLoading = true);
     final data = await ApiService.fetchIdeas(topic: _selectedTopic);
     if (!mounted) return;
+    if (data.isNotEmpty) {
+      WidgetSyncService.syncDailyCard(idea: data.first);
+    }
     setState(() {
       _ideas = data;
       _isLoading = false;
@@ -96,6 +101,7 @@ class _FeedScreenState extends State<FeedScreen> {
                     selected: isSelected,
                     onSelected: (val) {
                       if (val) {
+                        HapticFeedback.selectionClick();
                         setState(() => _selectedTopic = topic);
                         _loadIdeas();
                       }
@@ -164,6 +170,31 @@ class _FeedScreenState extends State<FeedScreen> {
                                     maxLines: 3,
                                     overflow: TextOverflow.ellipsis,
                                   ),
+                                  if (idea.ifThenTrigger != null && idea.ifThenTrigger!.isNotEmpty) ...[
+                                    const SizedBox(height: 10),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF10B981).withOpacity(0.12),
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(color: const Color(0xFF10B981).withOpacity(0.35)),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          const Icon(Icons.bolt, size: 14, color: Color(0xFF10B981)),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: Text(
+                                              idea.ifThenTrigger!,
+                                              style: const TextStyle(color: Color(0xFFA7F3D0), fontSize: 11, fontWeight: FontWeight.w600),
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
                                   const SizedBox(height: 14),
                                   Row(
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,

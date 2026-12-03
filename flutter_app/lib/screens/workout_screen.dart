@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../models/idea.dart';
 import '../services/api_service.dart';
 import '../services/notification_service.dart';
@@ -105,12 +106,17 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
 
   Future<void> _reviewCard(int grade) async {
     if (_dueIdeas.isEmpty || _currentIndex >= _dueIdeas.length) return;
+    HapticFeedback.mediumImpact();
     final idea = _dueIdeas[_currentIndex];
     await ApiService.submitLeitnerReview(idea.id, grade);
     if (!mounted) return;
 
+    final nextIdx = _currentIndex + 1;
+    if (nextIdx >= _dueIdeas.length) {
+      HapticFeedback.heavyImpact();
+    }
     setState(() {
-      _currentIndex++;
+      _currentIndex = nextIdx;
       _isFlipped = false;
     });
   }

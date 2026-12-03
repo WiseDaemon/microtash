@@ -151,4 +151,24 @@ class NotificationService {
     } catch (_) {}
     return false;
   }
+
+  /// Evening streak-saver nudge when daily workout hasn't been completed by 8:00 PM
+  static Future<bool> evaluateEveningStreakSaver(int streakDays, bool completedToday, [DateTime? testDateTime]) async {
+    if (completedToday || streakDays <= 0) return false;
+    final now = testDateTime ?? DateTime.now();
+    if (now.hour < 20) return false;
+    await triggerInstantRecallAlert(
+      title: '🔥 Keep your $streakDays-day streak alive!',
+      body: 'Take 60 seconds for 1 mental model rep before midnight.',
+    );
+    return true;
+  }
+
+  /// Weekly 1-tap check-in closing the If-Then action loop
+  static Future<void> triggerWeeklyActionCheckIn(String triggerText) async {
+    await triggerInstantRecallAlert(
+      title: '⚡ Weekly Check-In: Did you use this?',
+      body: triggerText,
+    );
+  }
 }
