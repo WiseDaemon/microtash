@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   daily-drop:
-    name: Drop 2 Seminal Books (Multiple Cards) into Platform
+    name: Drop 1 Seminal Book (Twice Daily) into Platform
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -34,13 +34,13 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run Daily Card Drop (2 Books + Editorial Backfill)
+      - name: Run Daily Card Drop (1 Book + Editorial Backfill)
         run: |
-          python scripts/add_daily_book.py --force --count 2
+          python scripts/add_daily_book.py --force --count 1
 
       - name: Commit and Push DB Updates
         run: |
           git config user.name "Microstash Daily Curator"
           git config user.email "bot@microstash.app"
           git add -f data/microstash.db
-          git diff --quiet && git diff --staged --quiet || (git commit -m "chore(daily-book): drop 2 curated books for $(date +'%Y-%m-%d')" && git push)
+          git diff --quiet && git diff --staged --quiet || (git commit -m "chore(daily-book): drop 1 curated book for $(date +'%Y-%m-%d')" && git push)
