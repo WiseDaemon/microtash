@@ -830,6 +830,172 @@ CURATED_DAILY_BOOKS = [
                 "visual_diagram": "graph TD\n  Start[\"Want to Do Great Work\"] --> Fear[\"Procrastination / Resistance\"]\n  Fear --> Amateur[\"Wait for Mood\"]\n  Fear --> Pro[\"Start on Schedule\"]\n  Pro --> Flow[\"Momentum Follows\"]"
             }
         ]
+    },
+    {
+        "title": "The Mom Test",
+        "author": "Rob Fitzpatrick",
+        "publisher": "CreateSpace",
+        "topic": "Strategy",
+        "description": "How to talk to customers and learn if your business is a good idea when everyone is lying to you.",
+        "ideas": [
+            {
+                "title": "Ask About Past Behavior, Never Hypotheticals",
+                "one_liner": "People lie about what they will buy; they rarely lie about what they paid for.",
+                "summary": "Compliments feel great in user interviews, yet they lead founders straight into building products nobody buys.\n\nInstead of pitching your idea, ask about the last time the customer actually faced the problem and what they tried.",
+                "detailed_explanation": "### 1. How It Works\n- **Talk about their life, not your idea.**\n- **Anchor in specifics:** Ask *'When did this last happen?'* instead of *'Would you use this?'*\n\n### 2. Common Trap vs. Better Move\n- **Don't:** Ask 'Do you think this app is a good idea?'\n- **Do:** Ask 'How are you solving this right now, and how much did it cost you?'",
+                "example": "A cooking-app founder stopped asking 'Would you buy healthy recipe videos?' and started asking 'What did you cook last night?'—discovering busy parents didn't need recipes, they needed 15-minute grocery shortcuts.",
+                "boundary": "Hypotheticals are only slightly useful for testing rough price anchors after genuine past pain is confirmed.",
+                "action_item": "Rewrite your next 3 customer interview questions so zero of them mention your product.",
+                "quote": "Compliments are the fool's gold of customer learning.",
+                "if_then_trigger": "When tempted to pitch your idea in an interview -> Ask 'Tell me about the last time this frustrated you.'",
+                "card_format": "contrast",
+                "sequence_order": 1,
+                "visual_diagram": "graph TD\n  A[\"Skip Your Pitch\"] --> B[\"Ask Past Behavior\"]\n  B --> C{\"Real Spend / Hack?\"}\n  C -->|Yes| D[\"Validated Pain\"]\n  C -->|No| E[\"Polite Fluff\"]"
+            },
+            {
+                "title": "Deflect Compliments & Seek Commitment",
+                "one_liner": "A real yes costs the buyer time, reputation, or money.",
+                "summary": "When a prospect says 'That's cool, keep me posted!', the meeting felt successful—even though nothing moved forward.\n\nReal interest always comes with a concrete next step: an intro, a pilot slot, or a paid deposit.",
+                "detailed_explanation": "### 1. How It Works\n- **Three currencies of truth:** Time (calendar invite), Reputation (intro to boss), Cash (pre-order).\n\n### 2. Common Trap vs. Better Move\n- **Don't:** Celebrate 'Great demo!' with no follow-up on the calendar.\n- **Do:** Ask directly for a pilot date or deposit before hanging up.",
+                "example": "Dropbox validated demand before writing full sync infrastructure by asking viewers of a 3-minute demo video to leave their email and commit to the beta—jumping from 5,000 to 75,000 signups overnight.",
+                "boundary": "Don't push for hard cash commitments during pure exploratory discovery before a solution exists.",
+                "action_item": "End every sales or user call today with one concrete time, intro, or payment ask.",
+                "quote": "If you haven't asked for a commitment, you haven't closed the learning loop.",
+                "if_then_trigger": "When someone says 'Love it, let's stay in touch!' -> Propose a specific 15-min pilot slot next Tuesday.",
+                "card_format": "playbook",
+                "sequence_order": 2,
+                "visual_diagram": "graph TD\n  A[\"Polite Praise\"] --> B[\"Ask for Commitment\"]\n  B --> C[\"Time / Intro / Cash\"]\n  C --> D[\"True Demand Signal\"]"
+            }
+        ]
+    },
+    {
+        "title": "Make It Stick",
+        "author": "Peter C. Brown",
+        "publisher": "Harvard University Press",
+        "topic": "Psychology",
+        "description": "The science of successful learning—why rereading fails and active retrieval rewires memory.",
+        "ideas": [
+            {
+                "title": "Retrieval Beats Rereading",
+                "one_liner": "Testing yourself creates stronger memory than highlighting ten times.",
+                "summary": "Rereading highlighted pages feels fluent and comforting, creating the illusion that you know the material.\n\nPulling the idea out of your own head without peeking—even when it feels hard—is what actually locks it in.",
+                "detailed_explanation": "### 1. How It Works\n- **Desirable difficulty:** Mental effort during recall signals your brain to thicken neural pathways.\n- **Immediate feedback:** Checking the answer right after guessing fixes blind spots fast.\n\n### 2. Common Trap vs. Better Move\n- **Don't:** Highlight paragraphs and reread notes before an exam or talk.\n- **Do:** Close the book and write down 3 key ideas from memory.",
+                "example": "Washington University researchers showed students who read a passage once and took a brief recall quiz remembered 50% more a week later than peers who reread the passage four times.",
+                "boundary": "Retrieval works best after you understand the core concept once—it can't pull out ideas you never grasped.",
+                "action_item": "After reading your next card today, look away for 10 seconds and recall its 1-liner aloud.",
+                "quote": "Trying to come up with an answer rather than having it presented to you improves learning.",
+                "if_then_trigger": "When finishing a chapter or article -> Close it and write 2 takeaways from memory first.",
+                "card_format": "contrast",
+                "sequence_order": 1,
+                "visual_diagram": "graph TD\n  A[\"Read Once\"] --> B[\"Close Book\"]\n  B --> C[\"Recall From Memory\"]\n  C --> D[\"Long-Term Mastery\"]"
+            },
+            {
+                "title": "Interleave Your Practice",
+                "one_liner": "Mix different problems together instead of drilling one type in a row.",
+                "summary": "Blocked practice (doing 20 identical drills) feels smooth in the moment, yet learners freeze when real life mixes problems unpredictably.\n\nInterleaving forces your brain to choose *which* mental model fits the situation—not just repeat the last step.",
+                "detailed_explanation": "### 1. How It Works\n- **Strategy selection:** Mixing Inversion, 80/20, and Second-Order dilemmas trains recognition.\n- **Slower practice, sharper exams:** Feels harder today, performs dramatically better under pressure.",
+                "example": "Baseball batters who practiced random mixes of fastballs, curveballs, and changeups hit far better in real games than batters who saw 15 fastballs in a row.",
+                "boundary": "Use brief blocked practice only on Day 1 to learn the basic mechanics of a brand-new skill.",
+                "action_item": "Review 3 cards from 3 different topics during your daily Microstash workout.",
+                "quote": "Mixed practice feels harder because it works harder.",
+                "if_then_trigger": "When studying one topic for 30+ mins -> Mix in 2 quick dilemmas from a completely different topic.",
+                "card_format": "framework",
+                "sequence_order": 2,
+                "visual_diagram": "graph TD\n  A[\"Mix Topics\"] --> B[\"Brain Picks Model\"]\n  B --> C[\"Stronger Transfer\"]\n  C --> D[\"Real-World Agility\"]"
+            }
+        ]
+    },
+    {
+        "title": "Shoe Dog",
+        "author": "Phil Knight",
+        "publisher": "Scribner",
+        "topic": "Wealth",
+        "description": "Lessons from building Nike from a $50 borrowed startup in the trunk of a car into a global icon.",
+        "ideas": [
+            {
+                "title": "Don't Stop—Keep Going Despite Cash Crunches",
+                "one_liner": "Momentum hides bruises; stopping turns temporary crises fatal.",
+                "summary": "Even iconic companies spend their first decade bouncing on the edge of bankruptcy, rejected by banks and suppliers.\n\nPhil Knight's survival edge wasn't flawless forecasts—it was refusing to quit during tight weeks.",
+                "detailed_explanation": "### 1. How It Works\n- **Revenue solves most problems:** Keep selling and shipping while untangling operational mess.\n- **Growth eats cash:** Fast-growing physical businesses need patient credit partners early.",
+                "example": "In 1971 Nike had just 48 hours to pay a Japanese supplier while its bank froze credit—Knight stayed calm, raised emergency equity from employees and friends, and survived to launch the Waffle Trainer.",
+                "boundary": "Never confuse perseverance with ignoring illegal risks or fundamentally broken unit economics.",
+                "action_item": "When a setback hits this week, pick one small forward action you can complete in the next hour.",
+                "quote": "Don't tell people how to do things, tell them what to do and let them surprise you with their results.",
+                "if_then_trigger": "When overwhelmed by business friction -> Take one concrete forward step today instead of freezing.",
+                "card_format": "story",
+                "sequence_order": 1,
+                "visual_diagram": "graph TD\n  A[\"Crisis Hits\"] --> B[\"Stay Calm\"]\n  B --> C[\"One Forward Move\"]\n  C --> D[\"Compounded Survival\"]"
+            }
+        ]
+    },
+    {
+        "title": "Die With Zero",
+        "author": "Bill Perkins",
+        "publisher": "Houghton Mifflin Harcourt",
+        "topic": "Wealth",
+        "description": "Optimizing life for meaningful experiences and memory dividends rather than dying with an unused balance sheet.",
+        "ideas": [
+            {
+                "title": "Invest in Memory Dividends",
+                "one_liner": "A great experience pays you interest every time you remember it.",
+                "summary": "We treat saving as the only smart move, postponing adventures until retirement when health and energy have faded.\n\nGreat experiences compound into 'memory dividends'—stories, bonds, and joy you replay for decades.",
+                "detailed_explanation": "### 1. How It Works\n- **Health × Time × Money:** Your ability to enjoy certain experiences peaks earlier than your bank balance.\n- **Time-bucketing:** Map key trips and goals to your 20s, 30s, 40s, and beyond.",
+                "example": "Bill Perkins noted that a $2,000 backpacking trip at age 23 yields 50+ years of stories and perspective—far more lifetime value per dollar than the exact same trip at 75.",
+                "boundary": "Build your emergency fund and retirement floor first; memory dividends complement safety, never replace it.",
+                "action_item": "Pick one meaningful experience you keep delaying and put it in a 12-month time bucket.",
+                "quote": "The business of life is the acquisition of memories.",
+                "if_then_trigger": "When endlessly postponing a meaningful trip or family moment -> Schedule it inside the next 6 months.",
+                "card_format": "framework",
+                "sequence_order": 1,
+                "visual_diagram": "graph TD\n  A[\"Experience Now\"] --> B[\"Rich Memories\"]\n  B --> C[\"Lifetime Interest\"]\n  C --> D[\"Zero Regret\"]"
+            }
+        ]
+    },
+    {
+        "title": "The Hard Thing About Hard Things",
+        "author": "Ben Horowitz",
+        "publisher": "HarperBusiness",
+        "topic": "Strategy",
+        "description": "Unfiltered founder wisdom for making brutal calls when there is no neat management playbook.",
+        "ideas": [
+            {
+                "title": "Peacetime vs. Wartime CEO",
+                "one_liner": "What makes a leader shine in calm growth can sink them in a crisis.",
+                "summary": "In peacetime, companies reward consensus, broad autonomy, and polishing culture. In wartime, survival demands speed, tight focus, and blunt decisions.\n\nMisreading which mode your business is in creates fatal mismatch.",
+                "detailed_explanation": "### 1. How It Works\n- **Peacetime:** Market is growing smoothly—expand opportunities and empower teams.\n- **Wartime:** Existential threat—centralize decisions, cut distractions, ship fast.",
+                "example": "When Steve Jobs returned to Apple with 90 days of cash left, he operated in pure wartime mode—canceling dozens of beloved projects in weeks to save the company.",
+                "boundary": "Don't stay in wartime mode permanently; constant panic burns out your strongest builders.",
+                "action_item": "Write one honest line naming whether your core project is currently in Peacetime or Wartime.",
+                "quote": "There are no silver bullets—only lead bullets.",
+                "if_then_trigger": "When growth stalls or a rival attacks -> Switch to concise wartime priorities immediately.",
+                "card_format": "contrast",
+                "sequence_order": 1,
+                "visual_diagram": "graph TD\n  A[\"Assess Terrain\"] -->|Calm| B[\"Peacetime: Empower\"]\n  A -->|Threat| C[\"Wartime: Focus & Speed\"]"
+            }
+        ]
+    },
+    {
+        "title": "The Daily Stoic",
+        "author": "Ryan Holiday",
+        "publisher": "Portfolio / Penguin",
+        "topic": "Stoicism",
+        "description": "Timeless daily practices for steadiness, self-control, and clear judgment under pressure.",
+        "ideas": [
+            {
+                "title": "The Pause Between Stimulus and Response",
+                "one_liner": "One calm breath can save a relationship, a deal, or a reputation.",
+                "summary": "Most regrets happen in the first 3 seconds after a sharp email, insult, or setback—when adrenaline hijacks judgment.\n\nAdding even a 10-second pause lets your rational mind step back in.",
+                "detailed_explanation": "### 1. How It Works\n- **Name the emotion:** Saying *'I feel frustrated'* weakens the amygdala spike.\n- **Delay the reply:** Draft now, send after a walk.",
+                "example": "Abraham Lincoln famously wrote angry 'hot letters' to generals and critics—then folded them into his desk drawer unsent, protecting alliances while keeping his focus sharp.",
+                "boundary": "In genuine physical emergencies, act instinctively—reserve the pause for interpersonal and strategic tension.",
+                "action_item": "Wait 10 minutes before replying to the next frustrating message you receive today.",
+                "quote": "Between stimulus and response there is a space. In that space is our power.",
+                "if_then_trigger": "When a message triggers instant anger -> Close the tab and wait 10 minutes before responding.",
+                "card_format": "playbook",
+                "sequence_order": 1,
+                "visual_diagram": "graph TD\n  A[\"Trigger Event\"] --> B[\"10-Second Pause\"]\n  B --> C[\"Choose Calm Move\"]\n  C --> D[\"Zero Regret\"]"
+            }
+        ]
     }
 ]
 

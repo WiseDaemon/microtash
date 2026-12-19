@@ -20,6 +20,7 @@ from app.daily_scheduler import add_daily_book, get_daily_status
 def main():
     parser = argparse.ArgumentParser(description="Microstash Daily Book Ingestion CLI")
     parser.add_argument("--force", action="store_true", help="Force addition of the next seminal book even if already added today")
+    parser.add_argument("--count", type=int, default=1, help="Number of queued books to drop in this run (default: 1)")
     parser.add_argument("--status", action="store_true", help="Display current status of daily books on the platform")
     args = parser.parse_args()
 
@@ -39,21 +40,26 @@ def main():
         print("=" * 68)
         return
 
-    print(f"[*] Processing daily book drop for {status['today']}...")
-    added, msg, data = add_daily_book(force=args.force)
+    print(f"[*] Processing daily book drop for {status['today']} (count={args.count})...")
+    drop_count = max(1, args.count)
+    added_any = False
+    for idx in range(drop_count):
+        force_flag = args.force or (idx > 0)
+        added, msg, data = add_daily_book(force=force_flag)
+        if added:
+            added_any = True
+            book_info = data["book"] if "book" in data else data
+            print(f"\n[SUCCESS] New book unlocked (#{idx + 1}): {book_info.get('title')} by {book_info.get('author')} ({book_info.get('ideas_count', 0)} models)")
+        else:
+            print(f"\n[INFO] {msg}")
+            break
 
-    if added:
-        book_info = data["book"] if "book" in data else data
-        print(f"\n[SUCCESS] New book unlocked on platform!")
-        print(f"  • Title:        {book_info.get('title')}")
-        print(f"  • Author:       {book_info.get('author')}")
-        print(f"  • Topic:        {book_info.get('topic')}")
-        print(f"  • Atomic Models: {book_info.get('ideas_count', 0)}")
-        print(f"  • Platform URL:  http://localhost:8000")
-        print(f"  • Public Ngrok:  https://uncrown-washbowl-glucose.ngrok-free.dev")
-    else:
-        print(f"\n[INFO] {msg}")
-        print(f"  (Tip: Pass --force to add another book immediately!)")
+    if added_any:
+        try:
+            from scripts.backfill_content_completeness import backfill_database
+            backfill_database()
+        except Exception as e:
+            print(f"[WARN] Post-drop backfill skipped: {e}")
 
     print("=" * 68)
 
