@@ -20,7 +20,8 @@ from app.daily_scheduler import add_daily_book, get_daily_status
 def main():
     parser = argparse.ArgumentParser(description="Microstash Daily Book Ingestion CLI")
     parser.add_argument("--force", action="store_true", help="Force addition of the next seminal book even if already added today")
-    parser.add_argument("--count", type=int, default=1, help="Number of queued books to drop in this run (default: 1)")
+    parser.add_argument("--count", type=int, default=1, help="Number of queued drops in this run (default: 1)")
+    parser.add_argument("--max-cards", type=int, default=0, help="Maximum cards to add per drop (0 = all cards in book, 1 = strictly 1 card)")
     parser.add_argument("--status", action="store_true", help="Display current status of daily books on the platform")
     args = parser.parse_args()
 
@@ -45,7 +46,7 @@ def main():
     added_any = False
     for idx in range(drop_count):
         force_flag = args.force or (idx > 0)
-        added, msg, data = add_daily_book(force=force_flag)
+        added, msg, data = add_daily_book(force=force_flag, max_cards=args.max_cards)
         if added:
             added_any = True
             book_info = data["book"] if "book" in data else data

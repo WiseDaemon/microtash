@@ -1061,11 +1061,11 @@ def get_daily_status() -> Dict[str, Any]:
         "next_upcoming_book": next_queued
     }
 
-def add_daily_book(force: bool = False) -> Tuple[bool, str, Optional[Dict[str, Any]]]:
+def add_daily_book(force: bool = False, max_cards: int = 0) -> Tuple[bool, str, Optional[Dict[str, Any]]]:
     """
     Checks if a book has been added today.
-    If not (or if force=True), selects the next un-added seminal book from the queue,
-    registers it with full atomic models, and creates the dedicated stash.
+    If not (or if force=True), selects the next un-added card/book from the queue.
+    When max_cards > 0, adds at most `max_cards` un-added ideas (e.g. 1 card per run).
     """
     init_daily_log_table()
     today_str = get_today_str()
@@ -1084,15 +1084,20 @@ def add_daily_book(force: bool = False) -> Tuple[bool, str, Optional[Dict[str, A
     existing = cursor.fetchall()
     existing_ids = {e["id"] for e in existing}
     existing_norms = {e["normalized_title"] for e in existing}
+    existing_idea_titles = {
+        (r[0] or "").strip().lower()
+        for r in cursor.execute("SELECT title FROM ideas").fetchall()
+    }
     conn.close()
     
-    # Find next eligible book
+    # Find next eligible book (prefer any queued book that still has un-added cards)
     selected_book = None
+    selected_ideas: List[Dict[str, Any]] = []
     for b in CURATED_DAILY_BOOKS:
-        slug = slugify(b["title"])
-        norm = database.normalize_book_title(b["title"])
-        if slug not in existing_ids and norm not in existing_norms:
+        pending = [i for i in b.get("ideas", []) if (i.get("title") or "").strip().lower() not in existing_idea_titles]
+        if pending:
             selected_book = b
+            selected_ideas = pending[:max_cards] if max_cards > 0 else pending
             break
             
     if not selected_book:
@@ -1117,6 +1122,7 @@ def add_daily_book(force: bool = False) -> Tuple[bool, str, Optional[Dict[str, A
                 }
             ]
         }
+        selected_ideas = selected_book["ideas"][:max_cards] if max_cards > 0 else selected_book["ideas"]
         
     # Register into platform database
     registered = database.register_scanned_book(
@@ -1124,7 +1130,7 @@ def add_daily_book(force: bool = False) -> Tuple[bool, str, Optional[Dict[str, A
         author=selected_book["author"],
         description=selected_book["description"],
         topic=selected_book["topic"],
-        ideas_list=selected_book["ideas"],
+        ideas_list=selected_ideas,
         scanned_by="daily_automated_curator",
         publisher=selected_book["publisher"]
     )
@@ -1135,11 +1141,11 @@ def add_daily_book(force: bool = False) -> Tuple[bool, str, Optional[Dict[str, A
     cursor.execute("""
         INSERT OR REPLACE INTO daily_book_log (date, book_id, book_title, author, added_at, ideas_count)
         VALUES (?, ?, ?, ?, ?, ?)
-    """, (today_str, registered["book"]["id"], selected_book["title"], selected_book["author"], datetime.utcnow().isoformat(), len(selected_book["ideas"])))
+    """, (today_str, registered["book"]["id"], selected_book["title"], selected_book["author"], datetime.utcnow().isoformat(), len(selected_ideas)))
     conn.commit()
     conn.close()
     
-    msg = f"Successfully added daily book '{selected_book['title']}' by {selected_book['author']} ({len(selected_book['ideas'])} models) for {today_str}!"
+    msg = f"Successfully added {len(selected_ideas)} card(s) from '{selected_book['title']}' by {selected_book['author']} for {today_str}!"
     logger.info(msg)
     return True, msg, registered
 

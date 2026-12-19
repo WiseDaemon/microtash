@@ -34,13 +34,13 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run Daily Card Drop (1 Book + Editorial Backfill)
+      - name: Run Daily Card Drop (1 Card per Run)
         run: |
-          python scripts/add_daily_book.py --force --count 1
+          python scripts/add_daily_book.py --force --count 1 --max-cards 1
 
       - name: Commit and Push DB Updates
         run: |
           git config user.name "Microstash Daily Curator"
           git config user.email "bot@microstash.app"
           git add -f data/microstash.db
-          git diff --quiet && git diff --staged --quiet || (git commit -m "chore(daily-book): drop 1 curated book for $(date +'%Y-%m-%d')" && git push)
+          git diff --quiet && git diff --staged --quiet || (git commit -m "chore(daily-card): drop 1 curated card for $(date +'%Y-%m-%d')" && git push)
