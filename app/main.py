@@ -86,6 +86,18 @@ def on_startup():
         if needs_backfill > 0:
             from scripts.backfill_content_completeness import backfill_database
             backfill_database()
+        # Attach existing card image files for any idea whose illustration_url is empty (e.g. daily-cron cards)
+        conn4 = database.get_connection()
+        missing_imgs = conn4.execute("SELECT id FROM ideas WHERE illustration_url IS NULL OR illustration_url = ''").fetchall()
+        attached = 0
+        for (iid,) in missing_imgs:
+            img_path = STATIC_DIR / "images" / "cards" / f"{iid}.jpg"
+            if img_path.exists():
+                conn4.execute("UPDATE ideas SET illustration_url = ? WHERE id = ?", (f"/static/images/cards/{iid}.jpg", iid))
+                attached += 1
+        if attached > 0:
+            conn4.commit()
+        conn4.close()
     except Exception as e:
         print(f"[Warning] Editorial seed upgrade check warning: {e}")
     try:
