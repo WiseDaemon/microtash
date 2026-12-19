@@ -220,7 +220,7 @@ def init_db(db_path: Optional[Union[str, Path]] = None):
     );
     """)
 
-    # 5. User progress & gamification table
+    # 5. User progress & gamification table (legacy guest baseline)
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS user_progress (
         id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -228,6 +228,37 @@ def init_db(db_path: Optional[Union[str, Path]] = None):
         last_active_date TEXT,
         ideas_read_count INTEGER DEFAULT 0,
         doomscroll_mins_saved INTEGER DEFAULT 0
+    );
+    """)
+
+    # 5b. Per-User Isolated Idea State (likes, saves, Leitner queue, trigger check-in)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS user_idea_state (
+        user_id TEXT NOT NULL,
+        idea_id TEXT NOT NULL,
+        is_liked INTEGER DEFAULT 0,
+        is_saved INTEGER DEFAULT 0,
+        leitner_box INTEGER DEFAULT 1,
+        next_review_date TEXT,
+        last_reviewed_date TEXT,
+        trigger_used_count INTEGER DEFAULT 0,
+        PRIMARY KEY (user_id, idea_id),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (idea_id) REFERENCES ideas(id) ON DELETE CASCADE
+    );
+    """)
+
+    # 5c. Per-User Isolated Progress & Preferences
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS user_stats (
+        user_id TEXT PRIMARY KEY,
+        streak_days INTEGER DEFAULT 1,
+        last_active_date TEXT,
+        ideas_read_count INTEGER DEFAULT 0,
+        doomscroll_mins_saved INTEGER DEFAULT 0,
+        user_group TEXT DEFAULT 'free',
+        user_sublevel TEXT DEFAULT 'Casual',
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
     """)
 
@@ -576,7 +607,34 @@ def seed_data(conn):
 
 # --- Idea Operations ---
 
-def get_ideas(topic: Optional[str] = None, search: Optional[str] = None, is_saved: Optional[bool] = None) -> List[Idea]:
+def _overlay_user_idea_state(conn: sqlite3.Connection, ideas: List[Idea], user_id: Optional[str]) -> List[Idea]:
+    if not user_id or not ideas:
+        return ideas
+    cursor = conn.cursor()
+    rows = cursor.execute(
+        "SELECT idea_id, is_liked, is_saved, leitner_box, next_review_date, last_reviewed_date FROM user_idea_state WHERE user_id = ?",
+        (user_id,),
+    ).fetchall()
+    state_map = {r["idea_id"]: dict(r) for r in rows}
+    today_iso = date.today().isoformat()
+    for idea in ideas:
+        st = state_map.get(idea.id)
+        if st:
+            idea.is_liked = bool(st["is_liked"])
+            idea.is_saved = bool(st["is_saved"])
+            idea.leitner_box = st["leitner_box"] or 1
+            idea.next_review_date = st["next_review_date"]
+            idea.last_reviewed_date = st["last_reviewed_date"]
+        else:
+            idea.is_liked = False
+            idea.is_saved = False
+            idea.leitner_box = 1
+            idea.next_review_date = today_iso
+            idea.last_reviewed_date = None
+    return ideas
+
+
+def get_ideas(topic: Optional[str] = None, search: Optional[str] = None, is_saved: Optional[bool] = None, user_id: Optional[str] = None) -> List[Idea]:
     conn = get_connection()
     cursor = conn.cursor()
     query = "SELECT * FROM ideas WHERE 1=1"
@@ -586,7 +644,7 @@ def get_ideas(topic: Optional[str] = None, search: Optional[str] = None, is_save
         query += " AND LOWER(topic) = LOWER(?)"
         params.append(topic)
 
-    if is_saved is not None and is_saved:
+    if is_saved is not None and is_saved and not user_id:
         query += " AND is_saved = 1"
 
     if search:
@@ -597,19 +655,25 @@ def get_ideas(topic: Optional[str] = None, search: Optional[str] = None, is_save
     query += " ORDER BY rowid DESC"
     cursor.execute(query, params)
     rows = cursor.fetchall()
-    ideas = []
-    for r in rows:
-        ideas.append(row_to_idea(r))
+    ideas = [row_to_idea(r) for r in rows]
+    ideas = _overlay_user_idea_state(conn, ideas, user_id)
+    if is_saved is not None and is_saved and user_id:
+        ideas = [i for i in ideas if i.is_saved]
     conn.close()
     return ideas
 
-def get_idea_by_id(idea_id: str) -> Optional[Idea]:
+def get_idea_by_id(idea_id: str, user_id: Optional[str] = None) -> Optional[Idea]:
     conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("SELECT * FROM ideas WHERE id = ?", (idea_id,))
     row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return None
+    idea = row_to_idea(row)
+    _overlay_user_idea_state(conn, [idea], user_id)
     conn.close()
-    return row_to_idea(row) if row else None
+    return idea
 
 def create_idea(data: Dict[str, Any]) -> Idea:
     from app.editorial_gate import validate_and_polish_card
@@ -663,7 +727,7 @@ def create_idea(data: Dict[str, Any]) -> Idea:
     conn.close()
     return get_idea_by_id(idea_id)
 
-def toggle_like_idea(idea_id: str) -> Optional[Idea]:
+def toggle_like_idea(idea_id: str, user_id: Optional[str] = None) -> Optional[Idea]:
     conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("SELECT is_liked, likes FROM ideas WHERE id = ?", (idea_id,))
@@ -671,19 +735,37 @@ def toggle_like_idea(idea_id: str) -> Optional[Idea]:
     if not row:
         conn.close()
         return None
-    
+
+    if user_id:
+        st = cursor.execute(
+            "SELECT is_liked FROM user_idea_state WHERE user_id = ? AND idea_id = ?",
+            (user_id, idea_id),
+        ).fetchone()
+        current_liked = bool(st["is_liked"]) if st else False
+        new_liked = not current_liked
+        new_likes = max(0, row["likes"] + (1 if new_liked else -1))
+        cursor.execute(
+            """
+            INSERT INTO user_idea_state (user_id, idea_id, is_liked)
+            VALUES (?, ?, ?)
+            ON CONFLICT(user_id, idea_id) DO UPDATE SET is_liked = excluded.is_liked
+            """,
+            (user_id, idea_id, int(new_liked)),
+        )
+        cursor.execute("UPDATE ideas SET likes = ? WHERE id = ?", (new_likes, idea_id))
+        conn.commit()
+        conn.close()
+        return get_idea_by_id(idea_id, user_id=user_id)
+
     current_liked = bool(row["is_liked"])
     new_liked = not current_liked
-    new_likes = row["likes"] + (1 if new_liked else -1)
-    if new_likes < 0:
-        new_likes = 0
-        
+    new_likes = max(0, row["likes"] + (1 if new_liked else -1))
     cursor.execute("UPDATE ideas SET is_liked = ?, likes = ? WHERE id = ?", (int(new_liked), new_likes, idea_id))
     conn.commit()
     conn.close()
     return get_idea_by_id(idea_id)
 
-def toggle_save_idea(idea_id: str) -> Optional[Idea]:
+def toggle_save_idea(idea_id: str, user_id: Optional[str] = None) -> Optional[Idea]:
     conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("SELECT is_saved, saved_count FROM ideas WHERE id = ?", (idea_id,))
@@ -692,12 +774,30 @@ def toggle_save_idea(idea_id: str) -> Optional[Idea]:
         conn.close()
         return None
 
+    if user_id:
+        st = cursor.execute(
+            "SELECT is_saved FROM user_idea_state WHERE user_id = ? AND idea_id = ?",
+            (user_id, idea_id),
+        ).fetchone()
+        current_saved = bool(st["is_saved"]) if st else False
+        new_saved = not current_saved
+        new_saved_count = max(0, row["saved_count"] + (1 if new_saved else -1))
+        cursor.execute(
+            """
+            INSERT INTO user_idea_state (user_id, idea_id, is_saved)
+            VALUES (?, ?, ?)
+            ON CONFLICT(user_id, idea_id) DO UPDATE SET is_saved = excluded.is_saved
+            """,
+            (user_id, idea_id, int(new_saved)),
+        )
+        cursor.execute("UPDATE ideas SET saved_count = ? WHERE id = ?", (new_saved_count, idea_id))
+        conn.commit()
+        conn.close()
+        return get_idea_by_id(idea_id, user_id=user_id)
+
     current_saved = bool(row["is_saved"])
     new_saved = not current_saved
-    new_saved_count = row["saved_count"] + (1 if new_saved else -1)
-    if new_saved_count < 0:
-        new_saved_count = 0
-
+    new_saved_count = max(0, row["saved_count"] + (1 if new_saved else -1))
     cursor.execute("UPDATE ideas SET is_saved = ?, saved_count = ? WHERE id = ?", (int(new_saved), new_saved_count, idea_id))
     conn.commit()
     conn.close()
@@ -941,9 +1041,35 @@ def remove_idea_from_stash(stash_id: str, idea_id: str) -> bool:
 
 # --- User Progress & Gamification ---
 
-def get_user_progress() -> UserProgress:
+def _ensure_user_stats_row(cursor: sqlite3.Cursor, user_id: str) -> sqlite3.Row:
+    row = cursor.execute("SELECT * FROM user_stats WHERE user_id = ?", (user_id,)).fetchone()
+    if not row:
+        today_str = date.today().isoformat()
+        cursor.execute(
+            "INSERT OR IGNORE INTO user_stats (user_id, streak_days, last_active_date, ideas_read_count, doomscroll_mins_saved) VALUES (?, 1, ?, 0, 0)",
+            (user_id, today_str),
+        )
+        row = cursor.execute("SELECT * FROM user_stats WHERE user_id = ?", (user_id,)).fetchone()
+    return row
+
+def get_user_progress(user_id: Optional[str] = None) -> UserProgress:
     conn = get_connection()
     cursor = conn.cursor()
+    if user_id:
+        row = _ensure_user_stats_row(cursor, user_id)
+        conn.commit()
+        stashes_count = cursor.execute("SELECT COUNT(*) FROM stashes WHERE owner_user_id = ?", (user_id,)).fetchone()[0]
+        favorites_count = cursor.execute("SELECT COUNT(*) FROM user_idea_state WHERE user_id = ? AND is_saved = 1", (user_id,)).fetchone()[0]
+        conn.close()
+        return UserProgress(
+            streak_days=row["streak_days"],
+            last_active_date=row["last_active_date"] or "",
+            ideas_read_count=row["ideas_read_count"],
+            doomscroll_mins_saved=row["doomscroll_mins_saved"],
+            stashes_count=stashes_count,
+            favorites_count=favorites_count,
+        )
+
     cursor.execute("SELECT * FROM user_progress WHERE id = 1")
     row = cursor.fetchone()
     
@@ -967,15 +1093,51 @@ def get_user_progress() -> UserProgress:
         favorites_count=favorites_count
     )
 
-def record_idea_read(idea_id: str) -> UserProgress:
+def save_user_preferences(user_id: str, user_group: str = "free", user_sublevel: str = "Casual") -> Dict[str, Any]:
+    conn = get_connection()
+    cursor = conn.cursor()
+    _ensure_user_stats_row(cursor, user_id)
+    cursor.execute(
+        "UPDATE user_stats SET user_group = ?, user_sublevel = ? WHERE user_id = ?",
+        (user_group, user_sublevel, user_id),
+    )
+    conn.commit()
+    conn.close()
+    return {"user_group": user_group, "user_sublevel": user_sublevel}
+
+def record_trigger_used(user_id: Optional[str], idea_id: str) -> Dict[str, Any]:
+    if not user_id:
+        return {"status": "ok", "count": 1, "scoped": "guest"}
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        INSERT INTO user_idea_state (user_id, idea_id, trigger_used_count)
+        VALUES (?, ?, 1)
+        ON CONFLICT(user_id, idea_id) DO UPDATE SET trigger_used_count = trigger_used_count + 1
+        """,
+        (user_id, idea_id),
+    )
+    row = cursor.execute(
+        "SELECT trigger_used_count FROM user_idea_state WHERE user_id = ? AND idea_id = ?",
+        (user_id, idea_id),
+    ).fetchone()
+    conn.commit()
+    conn.close()
+    return {"status": "ok", "count": int(row[0]) if row else 1, "scoped": "user"}
+
+def record_idea_read(idea_id: str, user_id: Optional[str] = None) -> UserProgress:
     conn = get_connection()
     cursor = conn.cursor()
     today_str = date.today().isoformat()
 
     cursor.execute("INSERT INTO read_history (idea_id, read_date) VALUES (?, ?)", (idea_id, today_str))
 
-    cursor.execute("SELECT streak_days, last_active_date, ideas_read_count, doomscroll_mins_saved FROM user_progress WHERE id = 1")
-    row = cursor.fetchone()
+    if user_id:
+        row = _ensure_user_stats_row(cursor, user_id)
+    else:
+        cursor.execute("SELECT streak_days, last_active_date, ideas_read_count, doomscroll_mins_saved FROM user_progress WHERE id = 1")
+        row = cursor.fetchone()
     
     streak_days = row["streak_days"]
     last_date = row["last_active_date"]
@@ -997,14 +1159,20 @@ def record_idea_read(idea_id: str) -> UserProgress:
             streak_days = 1
         last_date = today_str
 
-    cursor.execute("""
-        UPDATE user_progress
-        SET streak_days = ?, last_active_date = ?, ideas_read_count = ?, doomscroll_mins_saved = ?
-        WHERE id = 1
-    """, (streak_days, last_date, ideas_read, doomscroll_mins))
+    if user_id:
+        cursor.execute(
+            "UPDATE user_stats SET streak_days = ?, last_active_date = ?, ideas_read_count = ?, doomscroll_mins_saved = ? WHERE user_id = ?",
+            (streak_days, last_date, ideas_read, doomscroll_mins, user_id),
+        )
+    else:
+        cursor.execute("""
+            UPDATE user_progress
+            SET streak_days = ?, last_active_date = ?, ideas_read_count = ?, doomscroll_mins_saved = ?
+            WHERE id = 1
+        """, (streak_days, last_date, ideas_read, doomscroll_mins))
     conn.commit()
     conn.close()
-    return get_user_progress()
+    return get_user_progress(user_id=user_id)
 
 def row_to_idea(row) -> Idea:
     row_dict = dict(row)
@@ -1071,10 +1239,22 @@ def row_to_idea(row) -> Idea:
 
 # --- Leitner Spaced Repetition Engine ---
 
-def get_due_leitner_ideas(limit: int = 20) -> List[Idea]:
+def get_due_leitner_ideas(limit: int = 20, user_id: Optional[str] = None) -> List[Idea]:
     conn = get_connection()
     cursor = conn.cursor()
     today_iso = date.today().isoformat()
+    if user_id:
+        rows = cursor.execute("""
+            SELECT i.* FROM ideas i
+            LEFT JOIN user_idea_state s ON s.idea_id = i.id AND s.user_id = ?
+            WHERE s.next_review_date IS NULL OR s.next_review_date <= ?
+            ORDER BY COALESCE(s.leitner_box, 1) ASC, RANDOM()
+            LIMIT ?
+        """, (user_id, today_iso, limit)).fetchall()
+        ideas = _overlay_user_idea_state(conn, [row_to_idea(r) for r in rows], user_id)
+        conn.close()
+        return ideas
+
     cursor.execute("""
         SELECT * FROM ideas
         WHERE next_review_date IS NULL OR next_review_date <= ?
@@ -1086,7 +1266,7 @@ def get_due_leitner_ideas(limit: int = 20) -> List[Idea]:
     conn.close()
     return ideas
 
-def record_leitner_review(idea_id: str, grade: Any) -> Optional[Idea]:
+def record_leitner_review(idea_id: str, grade: Any, user_id: Optional[str] = None) -> Optional[Idea]:
     conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("SELECT leitner_box FROM ideas WHERE id = ?", (idea_id,))
@@ -1095,7 +1275,15 @@ def record_leitner_review(idea_id: str, grade: Any) -> Optional[Idea]:
         conn.close()
         return None
 
-    current_box = row["leitner_box"] or 1
+    if user_id:
+        st = cursor.execute(
+            "SELECT leitner_box FROM user_idea_state WHERE user_id = ? AND idea_id = ?",
+            (user_id, idea_id),
+        ).fetchone()
+        current_box = (st["leitner_box"] if st else 1) or 1
+    else:
+        current_box = row["leitner_box"] or 1
+
     today = date.today()
     today_iso = today.isoformat()
 
@@ -1113,6 +1301,27 @@ def record_leitner_review(idea_id: str, grade: Any) -> Optional[Idea]:
         days_ahead = intervals.get(new_box, 3)
 
     next_review = (today + timedelta(days=days_ahead)).isoformat()
+
+    if user_id:
+        cursor.execute(
+            """
+            INSERT INTO user_idea_state (user_id, idea_id, leitner_box, next_review_date, last_reviewed_date)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(user_id, idea_id) DO UPDATE SET
+                leitner_box = excluded.leitner_box,
+                next_review_date = excluded.next_review_date,
+                last_reviewed_date = excluded.last_reviewed_date
+            """,
+            (user_id, idea_id, new_box, next_review, today_iso),
+        )
+        _ensure_user_stats_row(cursor, user_id)
+        cursor.execute(
+            "UPDATE user_stats SET ideas_read_count = ideas_read_count + 1, last_active_date = ? WHERE user_id = ?",
+            (today_iso, user_id),
+        )
+        conn.commit()
+        conn.close()
+        return get_idea_by_id(idea_id, user_id=user_id)
 
     cursor.execute("""
         UPDATE ideas

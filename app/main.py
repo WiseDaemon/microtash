@@ -78,6 +78,14 @@ def on_startup():
         if non_distinct > 0:
             from scripts.generate_distinct_card_art import main as sync_canon_art
             sync_canon_art()
+        conn3 = database.get_connection()
+        needs_backfill = conn3.execute(
+            "SELECT COUNT(*) FROM ideas WHERE dilemma_cache IS NULL OR dilemma_cache = '' OR boundary IS NULL OR boundary = '' OR visual_diagram IS NULL OR visual_diagram = ''"
+        ).fetchone()[0]
+        conn3.close()
+        if needs_backfill > 0:
+            from scripts.backfill_content_completeness import backfill_database
+            backfill_database()
     except Exception as e:
         print(f"[Warning] Editorial seed upgrade check warning: {e}")
     try:

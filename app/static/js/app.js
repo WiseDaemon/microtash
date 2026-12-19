@@ -3144,7 +3144,52 @@ updateStitchHeroCard = function() {
   if (modalNotice) {
     modalNotice.textContent = idea.copyright_notice || `Transformative educational commentary & mental model summary of '${idea.source}' by ${idea.author}. All original copyrights remain with the author and publisher under Fair Use.`;
   }
+
+  // Surface card_format badge on main Swipe Gym hero card
+  const fmtBadge = document.getElementById("card-format-badge");
+  if (fmtBadge) {
+    const fmtMap = {
+      contrast: "Trap vs. Shift",
+      playbook: "Playbook",
+      story: "Story",
+      framework: "Framework"
+    };
+    fmtBadge.textContent = fmtMap[idea.card_format] || "Framework";
+  }
+
+  // Surface If-Then Trigger + 1-tap Used It! check-in on main Swipe Gym hero card
+  const trigWrap = document.getElementById("card-if-then-wrapper");
+  const trigText = document.getElementById("card-if-then-text");
+  const trigBtn = document.getElementById("btn-trigger-used");
+  if (trigWrap && trigText) {
+    if (idea.if_then_trigger) {
+      trigText.textContent = idea.if_then_trigger;
+      trigWrap.classList.remove("hidden");
+    } else {
+      trigWrap.classList.add("hidden");
+    }
+    if (trigBtn) {
+      trigBtn.textContent = "Used It!";
+      trigBtn.disabled = false;
+    }
+  }
 };
+
+async function markCurrentTriggerUsed() {
+  const ideas = window.state.ideas || [];
+  const idea = ideas[window.state.currentIdeaIndex] || ideas[0];
+  if (!idea) return;
+  const btn = document.getElementById("btn-trigger-used");
+  try {
+    await fetch(`/api/ideas/${encodeURIComponent(idea.id)}/trigger-used`, { method: "POST" });
+    if (btn) {
+      btn.textContent = "Logged ✓";
+      btn.disabled = true;
+    }
+    if (typeof showToast === "function") showToast("Real-world rep logged! That's how models stick.", "bolt");
+  } catch (e) {}
+}
+window.markCurrentTriggerUsed = markCurrentTriggerUsed;
 
 window.loadGlobalBooks = loadGlobalBooks;
 window.handleGlobalBookSearch = handleGlobalBookSearch;

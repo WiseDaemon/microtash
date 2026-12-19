@@ -10,24 +10,36 @@ router = APIRouter(prefix="/api/ideas", tags=["Ideas"])
 def list_ideas(
     topic: Optional[str] = Query(None, description="Filter by topic tag"),
     search: Optional[str] = Query(None, description="Search keyword in title, summary, author"),
-    saved_only: Optional[bool] = Query(None, description="Filter only favorited/saved cards")
+    saved_only: Optional[bool] = Query(None, description="Filter only favorited/saved cards"),
+    user: Optional[Dict[str, Any]] = Depends(get_optional_user),
 ):
-    return database.get_ideas(topic=topic, search=search, is_saved=saved_only)
+    uid = user["id"] if user else None
+    return database.get_ideas(topic=topic, search=search, is_saved=saved_only, user_id=uid)
 
 @router.get("/leitner/due", response_model=List[Idea])
-def list_due_leitner_ideas(limit: int = Query(20, description="Max cards to review")):
-    return database.get_due_leitner_ideas(limit=limit)
+def list_due_leitner_ideas(
+    limit: int = Query(20, description="Max cards to review"),
+    user: Optional[Dict[str, Any]] = Depends(get_optional_user),
+):
+    uid = user["id"] if user else None
+    return database.get_due_leitner_ideas(limit=limit, user_id=uid)
 
 @router.get("/{idea_id}", response_model=Idea)
-def get_idea(idea_id: str):
-    idea = database.get_idea_by_id(idea_id)
+def get_idea(idea_id: str, user: Optional[Dict[str, Any]] = Depends(get_optional_user)):
+    uid = user["id"] if user else None
+    idea = database.get_idea_by_id(idea_id, user_id=uid)
     if not idea:
         raise HTTPException(status_code=404, detail="Idea not found")
     return idea
 
 @router.post("/{idea_id}/leitner-review", response_model=Idea)
-def submit_leitner_review(idea_id: str, review_in: LeitnerReviewRequest):
-    updated = database.record_leitner_review(idea_id, review_in.grade)
+def submit_leitner_review(
+    idea_id: str,
+    review_in: LeitnerReviewRequest,
+    user: Optional[Dict[str, Any]] = Depends(get_optional_user),
+):
+    uid = user["id"] if user else None
+    updated = database.record_leitner_review(idea_id, review_in.grade, user_id=uid)
     if not updated:
         raise HTTPException(status_code=404, detail="Idea not found")
     return updated
@@ -37,23 +49,31 @@ def create_idea(idea_in: IdeaCreate):
     return database.create_idea(idea_in.dict())
 
 @router.post("/{idea_id}/like", response_model=Idea)
-def toggle_like(idea_id: str):
-    idea = database.toggle_like_idea(idea_id)
+def toggle_like(idea_id: str, user: Optional[Dict[str, Any]] = Depends(get_optional_user)):
+    uid = user["id"] if user else None
+    idea = database.toggle_like_idea(idea_id, user_id=uid)
     if not idea:
         raise HTTPException(status_code=404, detail="Idea not found")
     return idea
 
 @router.post("/{idea_id}/save", response_model=Idea)
-def toggle_save(idea_id: str):
-    idea = database.toggle_save_idea(idea_id)
+def toggle_save(idea_id: str, user: Optional[Dict[str, Any]] = Depends(get_optional_user)):
+    uid = user["id"] if user else None
+    idea = database.toggle_save_idea(idea_id, user_id=uid)
     if not idea:
         raise HTTPException(status_code=404, detail="Idea not found")
     return idea
 
 @router.post("/{idea_id}/read")
-def mark_read(idea_id: str):
-    progress = database.record_idea_read(idea_id)
+def mark_read(idea_id: str, user: Optional[Dict[str, Any]] = Depends(get_optional_user)):
+    uid = user["id"] if user else None
+    progress = database.record_idea_read(idea_id, user_id=uid)
     return {"status": "ok", "progress": progress}
+
+@router.post("/{idea_id}/trigger-used")
+def mark_trigger_used(idea_id: str, user: Optional[Dict[str, Any]] = Depends(get_optional_user)):
+    uid = user["id"] if user else None
+    return database.record_trigger_used(uid, idea_id)
 
 @router.post("/{idea_id}/deep-dive", response_model=Idea)
 def get_or_generate_deep_dive(idea_id: str, force: bool = Query(False, description="Force regeneration")):

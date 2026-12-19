@@ -187,7 +187,8 @@ def call_nvidia_api(system_prompt: str, user_prompt: str) -> List[Dict[str, Any]
             {"role": "user", "content": user_prompt}
         ],
         temperature=0.3,
-        max_tokens=4096
+        max_tokens=4096,
+        extra_body={"chat_template_kwargs": {"enable_thinking": False}}
     )
 
     text = (completion.choices[0].message.content or "").strip()
@@ -341,7 +342,8 @@ def generate_concept_deep_dive(title: str, author: str, source: str, one_liner: 
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt}
                 ],
-                response_format={"type": "json_object"}
+                response_format={"type": "json_object"},
+                extra_body={"chat_template_kwargs": {"enable_thinking": False}}
             )
             parsed = json.loads(res.choices[0].message.content.strip())
             if parsed.get("detailed_explanation") and len(parsed["detailed_explanation"]) > 100:
@@ -506,7 +508,8 @@ def generate_socratic_stress_test(title: str, summary: str, detailed_explanation
                     {"role": "user", "content": prompt}
                 ],
                 temperature=0.35,
-                max_tokens=3000
+                max_tokens=3000,
+                extra_body={"chat_template_kwargs": {"enable_thinking": False}}
             )
             text_resp = (completion.choices[0].message.content or "").strip()
             parsed = parse_json_safely(text_resp)

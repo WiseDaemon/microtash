@@ -474,6 +474,16 @@ function completeOnboardingJourney() {
   if (onboardingSelectedTopics.length > 0 && typeof filterByTopic === 'function') {
     filterByTopic(onboardingSelectedTopics[0]);
   }
+  if (authState.token) {
+    fetch('/api/auth/preferences', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        user_group: onboardingSelectedGroup,
+        user_sublevel: onboardingSelectedSublevel,
+      }),
+    }).catch(() => {});
+  }
   updateAuthUI();
   closeOnboardingJourney();
   if (typeof triggerCelebrationConfetti === 'function') triggerCelebrationConfetti();

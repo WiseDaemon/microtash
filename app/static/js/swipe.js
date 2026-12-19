@@ -31,6 +31,7 @@ function initSwipeEngine() {
     // Apply translation & tilt rotation
     const rotate = currentX * 0.08;
     card.style.transform = `translate(${currentX}px, ${currentY * 0.4}px) rotate(${rotate}deg)`;
+    updateSwipeStamps(currentX);
   }, { passive: true });
 
   window.addEventListener("touchend", () => {
@@ -55,6 +56,7 @@ function initSwipeEngine() {
     currentY = e.clientY - startY;
     const rotate = currentX * 0.08;
     card.style.transform = `translate(${currentX}px, ${currentY * 0.4}px) rotate(${rotate}deg)`;
+    updateSwipeStamps(currentX);
   });
 
   window.addEventListener("mouseup", () => {
@@ -86,9 +88,18 @@ function initSwipeEngine() {
   });
 }
 
+function updateSwipeStamps(distanceX) {
+  const saveStamp = document.getElementById("swipe-stamp-save");
+  const skipStamp = document.getElementById("swipe-stamp-skip");
+  const ratio = Math.min(1, Math.abs(distanceX) / 110);
+  if (saveStamp) saveStamp.style.opacity = distanceX > 15 ? String(ratio) : "0";
+  if (skipStamp) skipStamp.style.opacity = distanceX < -15 ? String(ratio) : "0";
+}
+
 function evaluateSwipe(distanceX) {
   const card = getSwipeCardElement();
   if (!card) return;
+  updateSwipeStamps(0);
 
   const threshold = 110;
   if (distanceX < -threshold) {

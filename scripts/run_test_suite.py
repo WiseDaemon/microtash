@@ -1073,6 +1073,39 @@ def test_freemium_billing_and_quotas():
     print("       [OK] Subscription downgrade to Free verified.")
 
 
+def test_multi_user_isolation_and_preferences():
+    print("[18/18] Verifying Multi-User State Isolation, Preferences & Trigger Check-In...")
+    import uuid
+    from app.rate_limit import auth_rate_limiter
+
+    auth_rate_limiter.reset()
+    client.cookies.clear()
+
+    ua = f"iso_a_{uuid.uuid4().hex[:6]}"
+    ub = f"iso_b_{uuid.uuid4().hex[:6]}"
+    reg_a = client.post("/api/auth/register", json={"email": f"{ua}@test.app", "username": ua, "password": "Password123!"})
+    reg_b = client.post("/api/auth/register", json={"email": f"{ub}@test.app", "username": ub, "password": "Password123!"})
+    assert reg_a.status_code == 200 and reg_b.status_code == 200
+    hdr_a = {"Authorization": f"Bearer {reg_a.json()['access_token']}"}
+    hdr_b = {"Authorization": f"Bearer {reg_b.json()['access_token']}"}
+
+    # User A saves & reviews idea_inversion; User B must NOT inherit User A's state
+    assert client.post("/api/ideas/idea_inversion/save", headers=hdr_a).json()["is_saved"] is True
+    assert client.get("/api/ideas/idea_inversion", headers=hdr_b).json()["is_saved"] is False
+
+    rev_a = client.post("/api/ideas/idea_inversion/leitner-review", json={"grade": "easy"}, headers=hdr_a)
+    assert rev_a.status_code == 200 and rev_a.json()["leitner_box"] >= 3
+    assert client.get("/api/ideas/idea_inversion", headers=hdr_b).json()["leitner_box"] == 1
+
+    # Per-user preferences & trigger check-in
+    pref = client.post("/api/auth/preferences", json={"user_group": "founder", "user_sublevel": "Early-Stage"}, headers=hdr_a)
+    assert pref.status_code == 200 and pref.json()["user_group"] == "founder"
+
+    trig = client.post("/api/ideas/idea_inversion/trigger-used", headers=hdr_a)
+    assert trig.status_code == 200 and trig.json()["count"] >= 1
+    print("       [OK] Multi-user likes, saves, Leitner queue, preferences & trigger check-in isolated.")
+
+
 if __name__ == "__main__":
     print("====================================================================")
     print("  [*] MICROSTASH AUTOMATED VERIFICATION & ISOLATION TEST SUITE [*]")
@@ -1118,6 +1151,7 @@ if __name__ == "__main__":
         test_milestone3_regressions()
         test_security_and_session_hardening()
         test_freemium_billing_and_quotas()
+        test_multi_user_isolation_and_preferences()
 
         # 4. Verify production database invariant (zero contamination)
         assert_production_db_untouched(initial_mtime, initial_users, initial_stashes)
@@ -1131,7 +1165,7 @@ if __name__ == "__main__":
         teardown_isolated_test_database(ACTIVE_TEST_DB, preserve=False)
 
         print("====================================================================")
-        print("  [SUCCESS] ALL 17/17 TEST SUITES PASSED WITH 100% ISOLATION! [SUCCESS]")
+        print("  [SUCCESS] ALL 18/18 TEST SUITES PASSED WITH 100% ISOLATION! [SUCCESS]")
         print("====================================================================")
     except Exception as e:
         print(f"\n[ERROR] TEST RUN FAILED: {e}")

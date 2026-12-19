@@ -339,13 +339,19 @@
         </div>
         
         <!-- MAIN CLEAN CARD -->
-        <article id="stitch-hero-card" class="bg-white border border-slate-200/90 rounded-2xl p-7 sm:p-9 shadow-xs transition hover:shadow-md relative">
+        <article id="stitch-hero-card" class="bg-white border border-slate-200/90 rounded-2xl p-7 sm:p-9 shadow-xs transition hover:shadow-md relative overflow-hidden">
+          <!-- Tactile Swipe Hint Stamps -->
+          <div id="swipe-stamp-save" class="pointer-events-none opacity-0 transition-opacity duration-150 absolute top-5 left-5 z-20 px-3 py-1 rounded-lg border-2 border-emerald-600 bg-emerald-50/90 text-emerald-700 font-extrabold text-xs tracking-widest -rotate-12">SAVE</div>
+          <div id="swipe-stamp-skip" class="pointer-events-none opacity-0 transition-opacity duration-150 absolute top-5 right-5 z-20 px-3 py-1 rounded-lg border-2 border-rose-500 bg-rose-50/90 text-rose-600 font-extrabold text-xs tracking-widest rotate-12">NEXT</div>
           
           <!-- Category & Read Time & Top Icons -->
           <div class="flex items-center justify-between gap-3 mb-4">
             <div class="flex items-center gap-2 flex-wrap">
               <span id="card-topic-badge" class="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 text-[11px] font-bold uppercase tracking-wider">
                 STRATEGY
+              </span>
+              <span id="card-format-badge" class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-extrabold uppercase tracking-wider">
+                Framework
               </span>
               <span id="card-new-today-badge" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold uppercase tracking-wider">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
@@ -386,6 +392,17 @@
             <p id="card-one-liner" class="text-sm sm:text-base font-medium text-slate-800 italic leading-relaxed">
               "Avoid stupidity rather than striving for brilliant moves. Invert, always invert."
             </p>
+          </div>
+
+          <!-- Actionable If-Then Trigger Pill + 1-Tap Check-In -->
+          <div id="card-if-then-wrapper" class="hidden mb-4 p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 flex items-center justify-between gap-3">
+            <div class="flex items-start gap-2 min-w-0">
+              <span class="material-symbols-outlined text-[16px] text-emerald-600 shrink-0 mt-0.5">bolt</span>
+              <p id="card-if-then-text" class="text-xs font-semibold text-emerald-950 leading-snug"></p>
+            </div>
+            <button type="button" id="btn-trigger-used" onclick="markCurrentTriggerUsed()" class="shrink-0 px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-600 hover:text-white border border-emerald-300 text-emerald-800 text-[10px] font-bold transition cursor-pointer">
+              Used It!
+            </button>
           </div>
 
           <!-- Editorial Concept Illustration / Cartoon -->

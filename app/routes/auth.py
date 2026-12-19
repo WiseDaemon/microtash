@@ -238,3 +238,21 @@ def change_password(
         "access_token": token,
         "expires_at": expires_at.isoformat(),
     }
+
+
+class UserPreferencesRequest(BaseModel):
+    user_group: str = Field("free", description="'free' | 'paid' | 'founder'")
+    user_sublevel: str = Field("Casual", description="Sublevel within user group")
+
+
+@router.post("/preferences")
+def update_user_preferences(
+    payload: UserPreferencesRequest,
+    user: Dict[str, Any] = Depends(get_current_user),
+):
+    """Persists the user's onboarding group and sublevel server-side."""
+    grp = payload.user_group.strip().lower()
+    if grp not in ("free", "paid", "founder"):
+        grp = "free"
+    saved = database.save_user_preferences(user["id"], user_group=grp, user_sublevel=payload.user_sublevel.strip() or "Casual")
+    return {"status": "ok", **saved}
