@@ -60,6 +60,11 @@ def main():
             backfill_database()
         except Exception as e:
             print(f"[WARN] Post-drop backfill skipped: {e}")
+        try:
+            from scripts.audit_and_fix_images import fix_missing_and_audit
+            fix_missing_and_audit()
+        except Exception as e:
+            print(f"[WARN] Post-drop image audit skipped: {e}")
 
     print("=" * 68)
 
